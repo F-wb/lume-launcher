@@ -29,7 +29,7 @@ fn read_icon_data_url(path: &Path) -> Option<String> {
 }
 
 fn hd_icons_dir() -> PathBuf {
-    let dir = icons_cache_dir().join("v2_hd");
+    let dir = icons_cache_dir().join("v3_argb");
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -181,11 +181,46 @@ public static class ShellIconHD {{
         out IShellItemImageFactory ppv
     );
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAP {{
+        public int bmType;
+        public int bmWidth;
+        public int bmHeight;
+        public int bmWidthBytes;
+        public ushort bmPlanes;
+        public ushort bmBitsPixel;
+        public IntPtr bmBits;
+    }}
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER {{
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }}
+
+    [DllImport("gdi32.dll")]
+    static extern int GetObject(IntPtr hgdiobj, int cbBuffer, out BITMAP lpvObject);
+
+    [DllImport("gdi32.dll")]
+    static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    static extern int GetDIBits(IntPtr hdc, IntPtr hbmp, uint uStartScan, uint cScanLines, byte[] lpvBits, ref BITMAPINFOHEADER lpbmi, uint uUsage);
+
     [DllImport("gdi32.dll")]
     static extern bool DeleteObject(IntPtr hObject);
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
 
     public static Bitmap GetHighResBitmap(string path, int size) {{
         try {{
@@ -196,8 +231,37 @@ public static class ShellIconHD {{
             factory.GetImage(new SIZE {{ cx = size, cy = size }}, 0x00000004 /* SIIGBF_ICONONLY */, out hBitmap);
             if (hBitmap != IntPtr.Zero) {{
                 try {{
-                    Bitmap bmp = Bitmap.FromHbitmap(hBitmap);
-                    return bmp;
+                    BITMAP bm;
+                    if (GetObject(hBitmap, Marshal.SizeOf(typeof(BITMAP)), out bm) != 0 && bm.bmWidth > 0 && bm.bmHeight != 0) {{
+                        int w = bm.bmWidth;
+                        int h = Math.Abs(bm.bmHeight);
+                        BITMAPINFOHEADER bmi = new BITMAPINFOHEADER();
+                        bmi.biSize = (uint)Marshal.SizeOf(typeof(BITMAPINFOHEADER));
+                        bmi.biWidth = w;
+                        bmi.biHeight = -h; // 强制 top-down BGRA，绝不上下颠倒
+                        bmi.biPlanes = 1;
+                        bmi.biBitCount = 32;
+                        bmi.biCompression = 0;
+                        byte[] pixels = new byte[w * h * 4];
+                        IntPtr hdc = CreateCompatibleDC(IntPtr.Zero);
+                        try {{
+                            int copied = GetDIBits(hdc, hBitmap, 0, (uint)h, pixels, ref bmi, 0);
+                            if (copied > 0) {{
+                                Bitmap argb = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                                var rect = new Rectangle(0, 0, w, h);
+                                var data = argb.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                                try {{
+                                    Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
+                                }} finally {{
+                                    argb.UnlockBits(data);
+                                }}
+                                return argb;
+                            }}
+                        }} finally {{
+                            DeleteDC(hdc);
+                        }}
+                    }}
+                    return Bitmap.FromHbitmap(hBitmap);
                 }} finally {{
                     DeleteObject(hBitmap);
                 }}
