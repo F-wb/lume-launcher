@@ -130,6 +130,8 @@
     min-height: 100vh;
     overflow: hidden;
     font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
     color: var(--text-main);
     background: var(--bg-base);
     display: flex;
@@ -524,7 +526,7 @@
     scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
   }
 
-  /* 独立磁吸弹簧焦点框 */
+  /* 独立磁吸弹簧焦点框（GPU 合成层，300/320Hz 高刷跟手无拖影） */
   .magnetic-focus {
     position: absolute;
     top: 0; left: 0;
@@ -535,11 +537,12 @@
     pointer-events: none;
     z-index: 0;
     opacity: 0;
+    will-change: transform, width, height;
     transition:
-      transform 0.34s var(--spring),
-      width 0.34s var(--spring),
-      height 0.34s var(--spring),
-      opacity 0.2s ease;
+      transform 0.24s var(--spring),
+      width 0.24s var(--spring),
+      height 0.24s var(--spring),
+      opacity 0.18s ease;
   }
 
   .app-grid {
@@ -609,8 +612,10 @@
     height: 100%;
     object-fit: contain;
     display: block;
-    transform: scale(var(--icon-scale, 1));
-    transition: transform 0.28s var(--spring), filter 0.28s ease;
+    image-rendering: auto;
+    transform: translateZ(0) scale(var(--icon-scale, 1));
+    will-change: transform;
+    transition: transform 0.22s var(--spring), filter 0.22s ease;
   }
 
   /* Tauri 桌面真机模式下使用透明无边框窗口，隐藏模拟壁纸/任务栏与悬浮演示条（避免遮挡搜索框） */
@@ -1128,7 +1133,10 @@
     </div>
 
     <div class="bottom-bar">
-      <div id="statusText">↑↓←→ 磁吸弹簧选择 · Enter 启动 · Alt+D 收起/唤起 · 鼠标滑过体验 Fluent 流光</div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="statusText">↑↓←→ 磁吸弹簧选择 · Enter 启动 · Alt+D 收起/唤起 · 鼠标滑过体验 Fluent 流光</span>
+        <span style="opacity:0.75;font-variant-numeric:tabular-nums;" id="hzLive">FPS: --</span>
+      </div>
       <div class="bottom-actions">
         <button class="action-btn" id="rescanBtn" style="display:none">重新扫描</button>
         <button class="action-btn" id="editBtn">编辑排序</button>
@@ -1791,7 +1799,11 @@ let frames = 0, lastTime = performance.now();
 function tickFps(now) {
   frames++;
   if (now - lastTime >= 500) {
-    document.getElementById("fps").textContent = Math.round((frames * 1000) / (now - lastTime));
+    const val = Math.round((frames * 1000) / (now - lastTime));
+    const elFps = document.getElementById("fps");
+    if (elFps) elFps.textContent = val;
+    const elHz = document.getElementById("hzLive");
+    if (elHz) elHz.textContent = `${val} Hz`;
     frames = 0; lastTime = now;
   }
   requestAnimationFrame(tickFps);

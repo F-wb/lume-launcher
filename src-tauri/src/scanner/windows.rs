@@ -28,6 +28,12 @@ fn read_icon_data_url(path: &Path) -> Option<String> {
     Some(format!("data:image/png;base64,{}", BASE64.encode(bytes)))
 }
 
+fn hd_icons_dir() -> PathBuf {
+    let dir = icons_cache_dir().join("v2_hd");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 /// 递归扫描目录下的 .lnk / .url / .exe
 fn walk_shortcuts(dir: &Path, max_depth: usize, out: &mut Vec<PathBuf>) {
     if max_depth == 0 || !dir.exists() {
@@ -88,12 +94,19 @@ $items | ConvertTo-Json -Compress
 
     let mut result = Vec::new();
     for entry in arr {
-        let name = entry.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
-        let aumid = entry.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let name = entry
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
+        let aumid = entry
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
         if name.is_empty() || aumid.is_empty() {
             continue;
         }
-        // 过滤常见无意义的卸载项
         let nl = name.to_lowercase();
         if nl.contains("uninstall") || nl.contains("卸载") {
             continue;
@@ -112,12 +125,15 @@ $items | ConvertTo-Json -Compress
     result
 }
 
-/// 批量用 .NET Icon::ExtractAssociatedIcon 缓存可执行文件 / 快捷方式高清 PNG 图标
+/// 高清原生图标批量提取（256x256 级）：
+/// - 对 `.lnk` 优先读取 `IconLocation`（彻底修复 Chrome / Edge Web 应用变成默认蓝色窗口图标！）
+/// - 对 `.ico` 直接按最大分辨率帧导出（128px/256px，告别 32x32 糊图）
+/// - 对 `.exe` / `.dll` 使用 `IShellItemImageFactory::GetImage(128x128)` 提取真高清原图
 fn extract_icons_batch(paths: &[PathBuf]) {
     if paths.is_empty() {
         return;
     }
-    let cache_dir = icons_cache_dir();
+    let cache_dir = hd_icons_dir();
     let mut pairs: Vec<(String, String)> = Vec::new();
     for p in paths {
         let s = p.to_string_lossy().to_string();
@@ -129,10 +145,10 @@ fn extract_icons_batch(paths: &[PathBuf]) {
     if pairs.is_empty() {
         return;
     }
-    // 控制单批数量避免首次扫描命令行过长
-    let chunk = &pairs[..pairs.len().min(120)];
+
+    let chunk = &pairs[..pairs.len().min(200)];
     let payload = serde_json::to_string(chunk).unwrap_or_default();
-    let tmp_json = cache_dir.join(format!("_batch_icons_{}.json", std::process::id()));
+    let tmp_json = cache_dir.join(format!("_batch_hd_{}.json", std::process::id()));
     if fs::write(&tmp_json, payload).is_err() {
         return;
     }
@@ -140,23 +156,123 @@ fn extract_icons_batch(paths: &[PathBuf]) {
     let script = format!(
         r#"
 Add-Type -AssemblyName System.Drawing
+
+$code = @'
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+
+public static class ShellIconHD {{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SIZE {{ public int cx; public int cy; }}
+
+    [ComImport]
+    [Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellItemImageFactory {{
+        void GetImage(SIZE size, int flags, out IntPtr phbm);
+    }}
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHCreateItemFromParsingName(
+        string pszPath,
+        IntPtr pbc,
+        [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
+        out IShellItemImageFactory ppv
+    );
+
+    [DllImport("gdi32.dll")]
+    static extern bool DeleteObject(IntPtr hObject);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
+
+    public static Bitmap GetHighResBitmap(string path, int size) {{
+        try {{
+            Guid guid = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+            IShellItemImageFactory factory;
+            SHCreateItemFromParsingName(path, IntPtr.Zero, guid, out factory);
+            IntPtr hBitmap;
+            factory.GetImage(new SIZE {{ cx = size, cy = size }}, 0x00000004 /* SIIGBF_ICONONLY */, out hBitmap);
+            if (hBitmap != IntPtr.Zero) {{
+                try {{
+                    Bitmap bmp = Bitmap.FromHbitmap(hBitmap);
+                    return bmp;
+                }} finally {{
+                    DeleteObject(hBitmap);
+                }}
+            }}
+        }} catch {{}}
+        return null;
+    }}
+}}
+'@
+
+try {{ Add-Type -TypeDefinition $code -ReferencedAssemblies System.Drawing }} catch {{}}
+
+$wsh = New-Object -ComObject WScript.Shell
 $pairs = Get-Content -Raw -Encoding UTF8 '{}' | ConvertFrom-Json
+
 foreach ($pair in $pairs) {{
     try {{
         $src = $pair[0]
         $dst = $pair[1]
-        $target = $src
+        $iconPath = $null
+        $targetPath = $src
+
         if ($src.ToLower().EndsWith('.lnk')) {{
-            $wsh = New-Object -ComObject WScript.Shell
             $sc = $wsh.CreateShortcut($src)
-            if ($sc.TargetPath -and (Test-Path $sc.TargetPath)) {{ $target = $sc.TargetPath }}
+            if ($sc.IconLocation) {{
+                $rawLoc = $sc.IconLocation.Split(',')[0].Trim().Trim('"')
+                $rawLoc = [System.Environment]::ExpandEnvironmentVariables($rawLoc)
+                if ($rawLoc -and (Test-Path $rawLoc)) {{
+                    $iconPath = $rawLoc
+                }}
+            }}
+            if ($sc.TargetPath -and (Test-Path $sc.TargetPath)) {{
+                $targetPath = $sc.TargetPath
+            }}
         }}
-        $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($target)
-        if ($icon) {{
-            $bmp = $icon.ToBitmap()
+
+        $saved = $false
+
+        # 1. Chrome/Edge PWA 或显式指定 .ico 文件：直接提取 256x256 最高清帧
+        if ($iconPath -and $iconPath.ToLower().EndsWith('.ico')) {{
+            $ico = New-Object System.Drawing.Icon($iconPath, (New-Object System.Drawing.Size(256, 256)))
+            $bmp = $ico.ToBitmap()
             $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Dispose()
-            $icon.Dispose()
+            $ico.Dispose()
+            $saved = $true
+        }}
+
+        # 2. 尝试 IShellItemImageFactory 抓取 128x128 高清透明原图（先试 iconPath，再试 src，再试 targetPath）
+        if (-not $saved) {{
+            foreach ($cand in @($iconPath, $src, $targetPath)) {{
+                if ($cand -and (Test-Path $cand)) {{
+                    $bmp = [ShellIconHD]::GetHighResBitmap($cand, 128)
+                    if ($bmp -ne $null) {{
+                        $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
+                        $bmp.Dispose()
+                        $saved = $true
+                        break
+                    }}
+                }}
+            }}
+        }}
+
+        # 3. 最后兜底：ExtractAssociatedIcon
+        if (-not $saved) {{
+            $fallback = if ($iconPath) {{ $iconPath }} else {{ $targetPath }}
+            if (Test-Path $fallback) {{
+                $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($fallback)
+                if ($icon) {{
+                    $bmp = $icon.ToBitmap()
+                    $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
+                    $bmp.Dispose()
+                    $icon.Dispose()
+                }}
+            }}
         }}
     }} catch {{}}
 }}
@@ -199,7 +315,7 @@ fn builtin_system_tools() -> Vec<AppItem> {
 pub fn scan() -> Vec<AppItem> {
     let mut items = Vec::new();
     let mut seen_names = HashSet::new();
-    let cache_dir = icons_cache_dir();
+    let cache_dir = hd_icons_dir();
 
     // 1. 用户桌面 + 公共桌面
     let mut desktop_files = Vec::new();
@@ -224,7 +340,7 @@ pub fn scan() -> Vec<AppItem> {
         &mut start_files,
     );
 
-    // 批量提取原生高清图标
+    // 批量提取高清原图（包含 Chrome PWA IconLocation 修正）
     let mut all_paths = Vec::with_capacity(desktop_files.len() + start_files.len());
     all_paths.extend(desktop_files.iter().cloned());
     all_paths.extend(start_files.iter().cloned());
@@ -287,9 +403,6 @@ pub fn launch(target: &str, launch_kind: &str) -> Result<(), String> {
         "aumid" => {
             let arg = format!(r"shell:AppsFolder\{}", target);
             cmd.args(["/C", "start", "", &arg]);
-        }
-        "command" => {
-            cmd.args(["/C", "start", "", target]);
         }
         _ => {
             cmd.args(["/C", "start", "", target]);
