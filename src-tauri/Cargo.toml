@@ -1,6 +1,6 @@
 [package]
 name = "lume"
-version = "0.1.1"
+version = "0.1.2"
 description = "极致轻量跨平台桌面与应用启动器（Windows / macOS）"
 authors = ["Lume"]
 edition = "2021"

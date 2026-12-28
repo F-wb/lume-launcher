@@ -613,14 +613,16 @@
     transition: transform 0.28s var(--spring), filter 0.28s ease;
   }
 
-  /* Tauri 桌面真机模式下使用透明无边框窗口，隐藏模拟壁纸/任务栏 */
+  /* Tauri 桌面真机模式下使用透明无边框窗口，隐藏模拟壁纸/任务栏与悬浮演示条（避免遮挡搜索框） */
   body.is-tauri {
     background: transparent !important;
   }
   body.is-tauri .ambient,
   body.is-tauri .noise,
   body.is-tauri .taskbar,
-  body.is-tauri .summon-fab {
+  body.is-tauri .summon-fab,
+  body.is-tauri .top-switcher-wrap,
+  body.is-tauri .perf-pill {
     display: none !important;
   }
   body.is-tauri .lume-shell {
@@ -1063,6 +1065,16 @@
           </div>
 
           <div class="ctrl">
+            <div class="ctrl-head"><span>动态主题</span><span id="valTheme">极光液态</span></div>
+            <div class="seg-group">
+              <button class="seg-btn theme-drawer-btn active" data-theme="aurora">极光液态</button>
+              <button class="seg-btn theme-drawer-btn" data-theme="ember">曜石流金</button>
+              <button class="seg-btn theme-drawer-btn" data-theme="frost">冰晶霜白</button>
+              <button class="seg-btn theme-drawer-btn" data-theme="prism">棱镜霓虹</button>
+            </div>
+          </div>
+
+          <div class="ctrl">
             <div class="ctrl-head"><span>图标风格（主题搭配）</span><span id="valIconStyle">原生高清</span></div>
             <div class="seg-group">
               <button class="seg-btn icon-style-btn active" data-icon-style="native">原生高清</button>
@@ -1289,15 +1301,27 @@ elPanel.addEventListener("pointermove", (e) => {
   elPanel.style.setProperty("--my", `${e.clientY - rect.top}px`);
 });
 
-/* 主题切换 */
-document.querySelectorAll(".theme-chip:not(.icon-style-chip)").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".theme-chip:not(.icon-style-chip)").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    document.documentElement.setAttribute("data-theme", btn.dataset.theme);
-    showToast(`已切换主题：${btn.textContent.trim()}`);
-    requestAnimationFrame(() => { updateTabPill(); updateMagneticFocus(false); });
+/* 主题切换（顶部胶囊 + 侧边抽屉双向同步） */
+const THEME_LABELS = {
+  aurora: "极光液态",
+  ember: "曜石流金",
+  frost: "冰晶霜白",
+  prism: "棱镜霓虹"
+};
+
+function setTheme(theme, silent = false) {
+  document.documentElement.setAttribute("data-theme", theme);
+  document.querySelectorAll(".theme-chip:not(.icon-style-chip), .theme-drawer-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.theme === theme);
   });
+  const valEl = document.getElementById("valTheme");
+  if (valEl) valEl.textContent = THEME_LABELS[theme] || theme;
+  if (!silent) showToast(`已切换主题：${THEME_LABELS[theme] || theme}`);
+  requestAnimationFrame(() => { updateTabPill(); updateMagneticFocus(false); });
+}
+
+document.querySelectorAll(".theme-chip:not(.icon-style-chip), .theme-drawer-btn").forEach(btn => {
+  btn.addEventListener("click", () => setTheme(btn.dataset.theme));
 });
 
 /* 4 种图标风格切换（顶部胶囊 + 侧边抽屉双向同步） */
@@ -1599,14 +1623,14 @@ window.addEventListener("keydown", (e) => {
 
 /* ================= Tauri v2 跨平台原生桥接 ================= */
 const tauriInvoke = window.__TAURI__?.core?.invoke || null;
-const isTauri = typeof tauriInvoke === "function";
+const hasTauriBridge = typeof tauriInvoke === "function";
 let currentPlatform = "windows";
 let hiddenIds = [];
 let saveTimer = null;
 
 async function activateApp(app) {
   if (!app) return;
-  if (isTauri && app.target) {
+  if (hasTauriBridge && app.target) {
     try {
       await tauriInvoke("launch_app", {
         target: app.target,
@@ -1622,7 +1646,7 @@ async function activateApp(app) {
 }
 
 function scheduleSaveConfig() {
-  if (!isTauri) return;
+  if (!hasTauriBridge) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const cfg = {
@@ -1647,7 +1671,7 @@ function scheduleSaveConfig() {
 }
 
 async function initTauriRuntime() {
-  if (!isTauri) return;
+  if (!hasTauriBridge) return;
   document.body.classList.add("is-tauri");
   try {
     currentPlatform = await tauriInvoke("get_platform");
@@ -1659,12 +1683,7 @@ async function initTauriRuntime() {
 
   try {
     const cfg = await tauriInvoke("load_config");
-    if (cfg?.theme) {
-      document.documentElement.setAttribute("data-theme", cfg.theme);
-      document.querySelectorAll(".theme-chip:not(.icon-style-chip)").forEach(b => {
-        b.classList.toggle("active", b.dataset.theme === cfg.theme);
-      });
-    }
+    if (cfg?.theme) setTheme(cfg.theme, true);
     if (cfg?.icon_style) setIconStyle(cfg.icon_style, true);
     if (cfg?.grid) {
       const g = cfg.grid;
@@ -1763,7 +1782,7 @@ async function initTauriRuntime() {
   });
   document.addEventListener("change", scheduleSaveConfig);
   document.addEventListener("input", scheduleSaveConfig);
-  document.querySelectorAll(".theme-chip, .icon-style-btn, #btnLine1, #btnLine2").forEach(el => {
+  document.querySelectorAll(".theme-chip, .theme-drawer-btn, .icon-style-btn, #btnLine1, #btnLine2").forEach(el => {
     el.addEventListener("click", scheduleSaveConfig);
   });
 }
