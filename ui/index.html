@@ -1609,6 +1609,7 @@ document.getElementById("resetLayoutBtn").addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => {
   if (e.altKey && e.key.toLowerCase() === "d") {
+    if (hasTauriBridge) return; // 真机由 Rust 全局热键统一接管，防止双重触发把面板藏起
     e.preventDefault();
     togglePanel();
     return;
@@ -1616,6 +1617,7 @@ window.addEventListener("keydown", (e) => {
   if (!isOpen) return;
   if (e.key === "Escape") {
     if (elSearch.value) { elSearch.value = ""; renderGrid(false); }
+    else if (hasTauriBridge) { tauriInvoke("hide_window").catch(() => {}); }
     else { togglePanel(false); }
     return;
   }
@@ -1746,12 +1748,20 @@ async function initTauriRuntime() {
       tauriInvoke("rescan_apps").catch(() => {});
     }
 
-    // 2. 监听后台扫描完成推送事件（永不阻塞 UI 线程）
+    // 2. 监听后台扫描完成推送事件 & 全局热键唤起聚焦事件
     if (typeof tauriListen === "function") {
       tauriListen("apps-updated", (event) => {
         if (applyRawApps(event.payload)) {
           showToast(`扫描完成，已聚合 ${apps.length} 个应用与系统组件`);
         }
+      }).catch(() => {});
+      tauriListen("lume-shown", () => {
+        isOpen = true;
+        elShell.classList.remove("closed");
+        setTimeout(() => {
+          elSearch.focus();
+          elSearch.select();
+        }, 30);
       }).catch(() => {});
     }
 

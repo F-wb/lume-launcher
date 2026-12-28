@@ -236,14 +236,20 @@ foreach ($pair in $pairs) {{
 
         $saved = $false
 
-        # 1. Chrome/Edge PWA 或显式指定 .ico 文件：直接提取 256x256 最高清帧
+        # 1. Chrome/Edge PWA 或显式指定 .ico 文件：尝试提取 256x256（失败不中止，继续走步骤 2/3）
         if ($iconPath -and $iconPath.ToLower().EndsWith('.ico')) {{
-            $ico = New-Object System.Drawing.Icon($iconPath, (New-Object System.Drawing.Size(256, 256)))
-            $bmp = $ico.ToBitmap()
-            $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
-            $bmp.Dispose()
-            $ico.Dispose()
-            $saved = $true
+            try {{
+                $ico = New-Object System.Drawing.Icon($iconPath, (New-Object System.Drawing.Size(256, 256)))
+                $bmp = $ico.ToBitmap()
+                $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
+                $bmp.Dispose()
+                $ico.Dispose()
+                if ((Test-Path $dst) -and ((Get-Item $dst).Length -gt 0)) {{
+                    $saved = $true
+                }}
+            }} catch {{
+                $saved = $false
+            }}
         }}
 
         # 2. 尝试 IShellItemImageFactory 抓取 128x128 高清透明原图（先试 iconPath，再试 src，再试 targetPath）
@@ -261,16 +267,21 @@ foreach ($pair in $pairs) {{
             }}
         }}
 
-        # 3. 最后兜底：ExtractAssociatedIcon
+        # 3. 最后兜底：ExtractAssociatedIcon（依次尝试 iconPath、src、targetPath）
         if (-not $saved) {{
-            $fallback = if ($iconPath) {{ $iconPath }} else {{ $targetPath }}
-            if (Test-Path $fallback) {{
-                $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($fallback)
-                if ($icon) {{
-                    $bmp = $icon.ToBitmap()
-                    $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
-                    $bmp.Dispose()
-                    $icon.Dispose()
+            foreach ($fb in @($iconPath, $targetPath, $src)) {{
+                if ($fb -and (Test-Path $fb)) {{
+                    try {{
+                        $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($fb)
+                        if ($icon) {{
+                            $bmp = $icon.ToBitmap()
+                            $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
+                            $bmp.Dispose()
+                            $icon.Dispose()
+                            $saved = $true
+                            break
+                        }}
+                    }} catch {{}}
                 }}
             }}
         }}

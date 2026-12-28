@@ -43,12 +43,17 @@ fn spawn_background_scan(app: AppHandle) {
 fn toggle_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let visible = window.is_visible().unwrap_or(false);
-        if visible {
+        let focused = window.is_focused().unwrap_or(false);
+        // 只有「已显示且处于前台焦点」时按 Alt+D 才收起；其他任何情况一律强制弹出并聚焦
+        if visible && focused {
             let _ = window.hide();
         } else {
+            let _ = window.unminimize();
             let _ = window.center();
+            let _ = window.set_always_on_top(true);
             let _ = window.show();
             let _ = window.set_focus();
+            let _ = window.emit("lume-shown", ());
         }
     }
 }
