@@ -1,10 +1,13 @@
-name: Build Lume (Windows EXE & macOS DMG)
+name: Build Lume (Windows / macOS / Linux)
 
 on:
   push:
-    branches: ["main", "master"]
     tags: ["v*"]
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -19,11 +22,19 @@ jobs:
             args: ""
           - platform: macos-latest
             args: ""
+          - platform: ubuntu-22.04
+            args: ""
 
     runs-on: ${{ matrix.platform }}
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -36,14 +47,14 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Build Tauri app
+      - name: Build & Upload Tauri Release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: lume-v__VERSION__
-          releaseName: "Lume v__VERSION__"
-          releaseBody: "Windows (.exe / .msi) 与 macOS (.dmg / .app) 自动构建产物"
-          releaseDraft: true
+          tagName: ${{ github.ref_name }}
+          releaseName: "Lume ${{ github.ref_name }}"
+          releaseBody: "Windows (`.exe` / `.msi`)、macOS (`.dmg` / `.app`)、Linux (`.deb` / `.AppImage`) 三平台自动构建发布"
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
