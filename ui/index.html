@@ -906,6 +906,49 @@
   }
   .seg-btn.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text-main); font-weight: 600; }
 
+  body.hide-source-dots .badge-src {
+    display: none !important;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-sub);
+    padding: 4px 0;
+  }
+
+  .toggle-row input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .update-banner {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--text-main);
+    font-size: 11.5px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .update-banner.show {
+    display: inline-flex;
+  }
+
+  .drawer-divider {
+    height: 1px;
+    background: var(--panel-border);
+    margin: 2px 0;
+  }
+
   .drawer-reset {
     margin-top: 4px;
     padding: 8px 10px;
@@ -1127,6 +1170,31 @@
             </div>
           </div>
 
+          <div class="drawer-divider"></div>
+
+          <div class="drawer-title">
+            <span>系统与体验</span>
+            <span style="font-size:11px;color:var(--text-sub)" id="appVerLabel">v0.4.0</span>
+          </div>
+
+          <label class="toggle-row">
+            <span>开机自启动</span>
+            <input type="checkbox" id="chkAutostart" />
+          </label>
+          <label class="toggle-row">
+            <span>失焦自动收起</span>
+            <input type="checkbox" id="chkHideBlur" />
+          </label>
+          <label class="toggle-row">
+            <span>启动自动检查更新</span>
+            <input type="checkbox" id="chkAutoUpdate" checked />
+          </label>
+          <label class="toggle-row">
+            <span>显示来源角标圆点</span>
+            <input type="checkbox" id="chkSourceDots" checked />
+          </label>
+
+          <button class="drawer-reset" id="checkUpdateBtn">检查新版本</button>
           <button class="drawer-reset" id="resetLayoutBtn">恢复默认排版</button>
         </div>
       </aside>
@@ -1138,6 +1206,7 @@
         <span style="opacity:0.75;font-variant-numeric:tabular-nums;" id="hzLive">FPS: --</span>
       </div>
       <div class="bottom-actions">
+        <button class="update-banner" id="updateBanner">发现新版本</button>
         <button class="action-btn" id="rescanBtn" style="display:none">重新扫描</button>
         <button class="action-btn" id="editBtn">编辑排序</button>
         <button class="action-btn" id="settingsBtn">自定义排版</button>
@@ -1674,7 +1743,11 @@ function scheduleSaveConfig() {
       },
       pinned_ids: apps.filter(a => a.pinned).map(a => a.id),
       hidden_ids: hiddenIds,
-      custom_order: apps.map(a => a.id)
+      custom_order: apps.map(a => a.id),
+      autostart: !!document.getElementById("chkAutostart")?.checked,
+      hide_on_blur: !!document.getElementById("chkHideBlur")?.checked,
+      check_update_on_start: document.getElementById("chkAutoUpdate")?.checked !== false,
+      show_source_dots: document.getElementById("chkSourceDots")?.checked !== false
     };
     tauriInvoke("save_config", { config: cfg }).catch(() => {});
   }, 220);
@@ -1712,6 +1785,44 @@ async function initTauriRuntime() {
       document.getElementById("rngAlpha").value = g.alpha; document.getElementById("valAlpha").textContent = `${g.alpha}%`;
     }
     hiddenIds = Array.isArray(cfg?.hidden_ids) ? cfg.hidden_ids : [];
+    const chkAutostart = document.getElementById("chkAutostart");
+    const chkHideBlur = document.getElementById("chkHideBlur");
+    const chkAutoUpdate = document.getElementById("chkAutoUpdate");
+    const chkSourceDots = document.getElementById("chkSourceDots");
+    if (chkAutostart) chkAutostart.checked = !!cfg?.autostart;
+    if (chkHideBlur) chkHideBlur.checked = !!cfg?.hide_on_blur;
+    if (chkAutoUpdate) chkAutoUpdate.checked = cfg?.check_update_on_start !== false;
+    if (chkSourceDots) {
+      const showDots = cfg?.show_source_dots !== false;
+      chkSourceDots.checked = showDots;
+      document.body.classList.toggle("hide-source-dots", !showDots);
+      chkSourceDots.addEventListener("change", () => {
+        document.body.classList.toggle("hide-source-dots", !chkSourceDots.checked);
+      });
+    }
+    try {
+      const ver = await tauriInvoke("get_app_version");
+      const vl = document.getElementById("appVerLabel");
+      if (vl && ver) vl.textContent = `v${ver}`;
+    } catch {}
+
+    let latestUpdateUrl = "https://github.com/F-wb/lume-launcher/releases/latest";
+    const updateBanner = document.getElementById("updateBanner");
+    if (updateBanner) {
+      updateBanner.addEventListener("click", () => {
+        tauriInvoke("open_url", { url: latestUpdateUrl }).catch(() => {});
+      });
+    }
+    const checkUpdateBtn = document.getElementById("checkUpdateBtn");
+    let manualCheck = false;
+    if (checkUpdateBtn) {
+      checkUpdateBtn.addEventListener("click", () => {
+        manualCheck = true;
+        showToast("正在检查新版本…");
+        tauriInvoke("check_update").catch(() => {});
+      });
+    }
+
     const tauriListen = window.__TAURI__?.event?.listen || null;
     const pinnedSet = new Set(Array.isArray(cfg?.pinned_ids) ? cfg.pinned_ids : []);
     const orderList = Array.isArray(cfg?.custom_order) ? cfg.custom_order : [];
@@ -1754,6 +1865,21 @@ async function initTauriRuntime() {
         if (applyRawApps(event.payload)) {
           showToast(`扫描完成，已聚合 ${apps.length} 个应用与系统组件`);
         }
+      }).catch(() => {});
+      tauriListen("update-checked", (event) => {
+        const info = event.payload;
+        if (!info) return;
+        if (info.has_update) {
+          latestUpdateUrl = info.url || latestUpdateUrl;
+          if (updateBanner) {
+            updateBanner.textContent = `发现新版 ${info.latest} · 点击更新`;
+            updateBanner.classList.add("show");
+          }
+          showToast(`发现新版本 ${info.latest}（当前 v${info.current}）`);
+        } else if (manualCheck) {
+          showToast(`当前已是最新版本 v${info.current}`);
+        }
+        manualCheck = false;
       }).catch(() => {});
       tauriListen("lume-shown", () => {
         isOpen = true;

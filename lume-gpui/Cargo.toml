@@ -1,0 +1,13 @@
+[package]
+name = "lume-gpui"
+version = "0.1.0-alpha"
+edition = "2021"
+description = "Lume 极客纯原生 GPU 版骨架（借鉴 Koimsurai/Arke 与 Ray-lea/Argus）"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 启用 GPUI 原生 GPU 渲染（需 MSVC + Windows SDK 环境，参考 Koimsurai/Arke）：
+# gpui = { package = "gpui-pre", version = "=0.3.14" }
+# gpui_windows = { package = "gpui-pre-windows", version = "=0.3.14" }
+# windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_Graphics_Gdi"] }

@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppItem {
     pub id: String,
@@ -11,7 +15,7 @@ pub struct AppItem {
     pub tabs: Vec<String>,
     /// 预计算的拼音全拼与首字母（用于秒搜）
     pub pinyin: String,
-    /// 启动类型: "path" | "aumid" | "command" | "mac_app"
+    /// 启动类型: "path" | "aumid" | "command" | "mac_app" | "linux_exec"
     pub launch_kind: String,
     /// base64 PNG 数据 URL（原生高清透明图标），缺失时前端回退内置矢量图标
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -52,18 +56,38 @@ pub struct AppConfig {
     pub pinned_ids: Vec<String>,
     pub hidden_ids: Vec<String>,
     pub custom_order: Vec<String>,
+    #[serde(default)]
+    pub autostart: bool,
+    #[serde(default)]
+    pub hide_on_blur: bool,
+    #[serde(default = "default_true")]
+    pub check_update_on_start: bool,
+    #[serde(default = "default_true")]
+    pub show_source_dots: bool,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            version: 1,
+            version: 2,
             theme: "aurora".to_string(),
             icon_style: "native".to_string(),
             grid: GridSettings::default(),
             pinned_ids: Vec::new(),
             hidden_ids: Vec::new(),
             custom_order: Vec::new(),
+            autostart: false,
+            hide_on_blur: false,
+            check_update_on_start: true,
+            show_source_dots: true,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateInfo {
+    pub has_update: bool,
+    pub current: String,
+    pub latest: String,
+    pub url: String,
 }

@@ -29,9 +29,23 @@ fn read_icon_data_url(path: &Path) -> Option<String> {
 }
 
 fn hd_icons_dir() -> PathBuf {
-    let dir = icons_cache_dir().join("v3_argb");
+    let dir = icons_cache_dir().join("v4_clean");
     let _ = fs::create_dir_all(&dir);
     dir
+}
+
+/// 过滤掉没有自定义 IconFile 的 SDK 文档/网页 `.url` 快捷方式（避免出现默认白纸图标）
+fn url_has_icon(path: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("IconFile=") {
+            return !rest.trim().is_empty();
+        }
+    }
+    false
 }
 
 /// 递归扫描目录下的 .lnk / .url / .exe
@@ -48,7 +62,9 @@ fn walk_shortcuts(dir: &Path, max_depth: usize, out: &mut Vec<PathBuf>) {
             walk_shortcuts(&path, max_depth - 1, out);
         } else if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             let ext_low = ext.to_lowercase();
-            if matches!(ext_low.as_str(), "lnk" | "url" | "exe") {
+            if matches!(ext_low.as_str(), "lnk" | "exe") {
+                out.push(path);
+            } else if ext_low == "url" && url_has_icon(&path) {
                 out.push(path);
             }
         }
@@ -289,7 +305,10 @@ foreach ($pair in $pairs) {{
             if ($sc.IconLocation) {{
                 $rawLoc = $sc.IconLocation.Split(',')[0].Trim().Trim('"')
                 $rawLoc = [System.Environment]::ExpandEnvironmentVariables($rawLoc)
-                if ($rawLoc -and (Test-Path $rawLoc)) {{
+                $ext = [System.IO.Path]::GetExtension($rawLoc).ToLower()
+                # 忽略 MSI 安装器生成的无扩展名缓存图标（如 ...\Installer\{{...}}\KiriIcon），改为从 TargetPath 提取真高清图标
+                $isMsiBlob = ($rawLoc -match '\\Microsoft\\Installer\\') -and ([string]::IsNullOrEmpty($ext))
+                if ($rawLoc -and (-not $isMsiBlob) -and (Test-Path $rawLoc)) {{
                     $iconPath = $rawLoc
                 }}
             }}

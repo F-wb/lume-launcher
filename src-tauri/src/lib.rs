@@ -2,24 +2,25 @@ mod model;
 mod scanner;
 mod storage;
 
-use model::{AppConfig, AppItem};
+use model::{AppConfig, AppItem, UpdateInfo};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 struct AppState {
     apps: Mutex<Vec<AppItem>>,
     scanning: AtomicBool,
+    hide_on_blur: AtomicBool,
 }
 
 fn spawn_background_scan(app: AppHandle) {
     let Some(st) = app.try_state::<AppState>() else {
         return;
     };
-    // 防重入：同一时间只允许一个扫描线程运行，绝不抢写临时文件
     if st.scanning.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -40,6 +41,17 @@ fn spawn_background_scan(app: AppHandle) {
     });
 }
 
+fn show_and_focus(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.center();
+        let _ = window.set_always_on_top(true);
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("lume-shown", ());
+    }
+}
+
 fn toggle_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let visible = window.is_visible().unwrap_or(false);
@@ -48,13 +60,110 @@ fn toggle_main_window(app: &AppHandle) {
         if visible && focused {
             let _ = window.hide();
         } else {
-            let _ = window.unminimize();
-            let _ = window.center();
-            let _ = window.set_always_on_top(true);
-            let _ = window.show();
-            let _ = window.set_focus();
-            let _ = window.emit("lume-shown", ());
+            show_and_focus(app);
         }
+    }
+}
+
+fn parse_ver(v: &str) -> Vec<u32> {
+    v.trim()
+        .trim_start_matches(['v', 'V'])
+        .split('.')
+        .filter_map(|p| p.parse::<u32>().ok())
+        .collect()
+}
+
+fn is_newer_version(latest: &str, current: &str) -> bool {
+    let a = parse_ver(latest);
+    let b = parse_ver(current);
+    for i in 0..a.len().max(b.len()) {
+        let av = *a.get(i).unwrap_or(&0);
+        let bv = *b.get(i).unwrap_or(&0);
+        if av != bv {
+            return av > bv;
+        }
+    }
+    false
+}
+
+fn fetch_latest_release() -> Result<UpdateInfo, String> {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let api = "https://api.github.com/repos/F-wb/lume-launcher/releases/latest";
+
+    #[cfg(target_os = "windows")]
+    let out = {
+        use std::os::windows::process::CommandExt;
+        Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &format!(
+                    "$r = Invoke-RestMethod -Uri '{}' -Headers @{{'User-Agent'='Lume'}} -TimeoutSec 8; $r | Select-Object tag_name, html_url | ConvertTo-Json -Compress",
+                    api
+                ),
+            ])
+            .creation_flags(0x08000000)
+            .output()
+            .map_err(|e| e.to_string())?
+    };
+
+    #[cfg(not(target_os = "windows"))]
+    let out = Command::new("curl")
+        .args(["-sL", "--max-time", "8", "-H", "User-Agent: Lume", api])
+        .output()
+        .map_err(|e| e.to_string())?;
+
+    let text = String::from_utf8_lossy(&out.stdout);
+    let val: serde_json::Value =
+        serde_json::from_str(text.trim()).map_err(|e| format!("解析更新信息失败: {}", e))?;
+    let latest = val
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let url = val
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("https://github.com/F-wb/lume-launcher/releases/latest")
+        .to_string();
+    if latest.is_empty() {
+        return Err("未获取到最新版本信息".to_string());
+    }
+    Ok(UpdateInfo {
+        has_update: is_newer_version(&latest, &current),
+        current,
+        latest,
+        url,
+    })
+}
+
+fn apply_autostart(enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        if enabled {
+            let val = format!("\"{}\"", exe.to_string_lossy());
+            Command::new("reg")
+                .args(["add", key, "/v", "Lume", "/t", "REG_SZ", "/d", &val, "/f"])
+                .creation_flags(0x08000000)
+                .output()
+                .map_err(|e| e.to_string())?;
+        } else {
+            let _ = Command::new("reg")
+                .args(["delete", key, "/v", "Lume", "/f"])
+                .creation_flags(0x08000000)
+                .output();
+        }
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = enabled;
+        Ok(())
     }
 }
 
@@ -101,8 +210,54 @@ fn load_config() -> AppConfig {
 }
 
 #[tauri::command]
-fn save_config(config: AppConfig) -> Result<(), String> {
+fn save_config(state: State<'_, AppState>, config: AppConfig) -> Result<(), String> {
+    state
+        .hide_on_blur
+        .store(config.hide_on_blur, Ordering::SeqCst);
+    let _ = apply_autostart(config.autostart);
     storage::save_config(&config)
+}
+
+#[tauri::command]
+fn get_app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[tauri::command]
+fn check_update(app: AppHandle) {
+    std::thread::spawn(move || {
+        if let Ok(info) = fetch_latest_release() {
+            let _ = app.emit("update-checked", &info);
+        }
+    });
+}
+
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .creation_flags(0x08000000)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -115,11 +270,26 @@ fn hide_window(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let cached = storage::load_apps_cache().unwrap_or_default();
+    let init_cfg = storage::load_config();
 
     tauri::Builder::default()
+        // 单实例锁：借鉴 Arke / Argus，重复启动自动唤起并聚焦已有窗口，绝不多开进程锁死文件
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_and_focus(app);
+        }))
         .manage(AppState {
             apps: Mutex::new(cached),
             scanning: AtomicBool::new(false),
+            hide_on_blur: AtomicBool::new(init_cfg.hide_on_blur),
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::Focused(false) = event {
+                if let Some(st) = window.app_handle().try_state::<AppState>() {
+                    if st.hide_on_blur.load(Ordering::SeqCst) {
+                        let _ = window.hide();
+                    }
+                }
+            }
         })
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -132,16 +302,15 @@ pub fn run() {
                 })
                 .build(),
         )
-        .setup(|app| {
-            // 注册全局热键：Windows 为 Alt+D，macOS 为 Option+D
+        .setup(move |app| {
             let hotkey = Shortcut::new(Some(Modifiers::ALT), Code::KeyD);
             let _ = app.global_shortcut().register(hotkey);
 
-            // 系统托盘图标与菜单
             let show_item = MenuItem::with_id(app, "show", "打开 Lume", true, None::<&str>)?;
             let rescan_item = MenuItem::with_id(app, "rescan", "重新扫描应用", true, None::<&str>)?;
+            let update_item = MenuItem::with_id(app, "update", "检查更新", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &rescan_item, &quit_item])?;
+            let menu = Menu::with_items(app, &[&show_item, &rescan_item, &update_item, &quit_item])?;
 
             if let Some(icon) = app.default_window_icon().cloned() {
                 let _ = TrayIconBuilder::new()
@@ -150,14 +319,35 @@ pub fn run() {
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => toggle_main_window(app),
                         "rescan" => spawn_background_scan(app.clone()),
+                        "update" => {
+                            let handle = app.clone();
+                            std::thread::spawn(move || {
+                                if let Ok(info) = fetch_latest_release() {
+                                    let _ = handle.emit("update-checked", &info);
+                                    if info.has_update {
+                                        show_and_focus(&handle);
+                                    }
+                                }
+                            });
+                        }
                         "quit" => app.exit(0),
                         _ => {}
                     })
                     .build(app);
             }
 
-            // 后台线程静默扫描全应用，完成后通过 `apps-updated` 事件通知前端无感刷新
             spawn_background_scan(app.handle().clone());
+
+            if init_cfg.check_update_on_start {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    if let Ok(info) = fetch_latest_release() {
+                        if info.has_update {
+                            let _ = handle.emit("update-checked", &info);
+                        }
+                    }
+                });
+            }
 
             Ok(())
         })
@@ -169,7 +359,10 @@ pub fn run() {
             open_location,
             load_config,
             save_config,
-            hide_window
+            hide_window,
+            get_app_version,
+            check_update,
+            open_url
         ])
         .run(tauri::generate_context!())
         .expect("启动 Lume 失败");
