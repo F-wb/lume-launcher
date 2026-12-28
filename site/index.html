@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lume — 1.39MB 极致轻量桌面与全局应用启动器</title>
+<meta name="description" content="Lume 是一款基于 Rust + Tauri v2 的跨平台极轻量桌面与全局应用启动器，支持 Windows / macOS / Linux，闲置 0% CPU，60~320Hz 满帧丝滑，256px 原生高清透明图标。" />
+<meta property="og:title" content="Lume — 极致轻量桌面与全局应用启动器" />
+<meta property="og:description" content="1.39 MB 安装包 · 闲置 0% CPU · 60~320Hz 满帧丝滑 · 16 种视觉主题搭配" />
+<meta property="og:image" content="assets/home-aurora.png" />
+<style>
+  :root {
+    --bg: #07090e;
+    --surface: rgba(255, 255, 255, 0.035);
+    --surface-hover: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.085);
+    --border-bright: rgba(255, 255, 255, 0.18);
+    --text: #f3f6fc;
+    --muted: rgba(214, 224, 240, 0.62);
+    --accent: #5eead4;
+    --accent-2: #818cf8;
+    --accent-3: #38bdf8;
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    overflow-x: hidden;
+    min-height: 100vh;
+    position: relative;
+  }
+
+  /* 细腻网格点阵 + 缓慢流动极光背景（HexHub 级极简克制质感） */
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.028) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.028) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+  }
+
+  .bg-glow {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .glow-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(110px);
+    opacity: 0.38;
+    will-change: transform;
+  }
+
+  .glow-1 {
+    width: 620px; height: 620px;
+    top: -220px; left: 50%;
+    transform: translateX(-60%);
+    background: radial-gradient(circle, rgba(94,234,212,0.55), transparent 70%);
+    animation: drift1 18s ease-in-out infinite alternate;
+  }
+  .glow-2 {
+    width: 560px; height: 560px;
+    top: -160px; left: 50%;
+    transform: translateX(-5%);
+    background: radial-gradient(circle, rgba(129,140,248,0.52), transparent 70%);
+    animation: drift2 22s ease-in-out infinite alternate;
+  }
+
+  @keyframes drift1 {
+    from { transform: translate(-64%, 0) scale(1); }
+    to   { transform: translate(-48%, 60px) scale(1.1); }
+  }
+  @keyframes drift2 {
+    from { transform: translate(-8%, 0) scale(1.05); }
+    to   { transform: translate(6%, 50px) scale(0.95); }
+  }
+
+  /* 顶部毛玻璃导航栏 */
+  header {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    width: min(1080px, calc(100% - 32px));
+    padding: 10px 16px 10px 18px;
+    border-radius: 999px;
+    background: rgba(12, 16, 24, 0.62);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, rgba(94,234,212,0.2), rgba(129,140,248,0.28));
+    border: 1px solid rgba(94,234,212,0.42);
+    color: var(--accent);
+    font-size: 15px;
+  }
+
+  nav.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  nav.nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    transition: color 0.2s ease;
+  }
+  nav.nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--text);
+    color: #07090e !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.22s var(--spring), opacity 0.2s ease;
+  }
+  .nav-cta:hover { transform: scale(1.04); opacity: 0.92; }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* Hero 区域 */
+  .hero {
+    padding-top: 146px;
+    padding-bottom: 56px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .ver-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(94, 234, 212, 0.08);
+    border: 1px solid rgba(94, 234, 212, 0.26);
+    color: #a7f3d0;
+    font-size: 12.5px;
+    margin-bottom: 24px;
+    text-decoration: none;
+    transition: transform 0.25s var(--spring), border-color 0.2s ease;
+  }
+  .ver-pill:hover { transform: translateY(-1px); border-color: rgba(94, 234, 212, 0.55); }
+  .ver-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-size: clamp(38px, 6.2vw, 68px);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    max-width: 860px;
+  }
+
+  .grad {
+    background: linear-gradient(120deg, #5eead4 0%, #38bdf8 48%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero-sub {
+    margin-top: 20px;
+    font-size: clamp(15px, 2vw, 18.5px);
+    line-height: 1.65;
+    color: var(--muted);
+    max-width: 640px;
+  }
+
+  .hero-sub kbd {
+    font-family: inherit;
+    font-size: 0.88em;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: var(--text);
+  }
+
+  .hero-actions {
+    margin-top: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 26px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #5eead4, #38bdf8);
+    color: #061018;
+    font-weight: 700;
+    font-size: 15px;
+    text-decoration: none;
+    box-shadow: 0 10px 30px rgba(56, 189, 248, 0.25);
+    transition: transform 0.25s var(--spring), box-shadow 0.25s ease;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 38px rgba(56, 189, 248, 0.36);
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 22px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 15px;
+    text-decoration: none;
+    transition: transform 0.25s var(--spring), background 0.2s ease;
+  }
+  .btn-ghost:hover { transform: translateY(-2px); background: var(--surface-hover); }
+
+  .hero-meta {
+    margin-top: 16px;
+    font-size: 12.5px;
+    color: rgba(214,224,240,0.45);
+  }
+
+  /* 交互式大主视觉展示框 */
+  .showcase-section {
+    padding: 12px 0 88px;
+  }
+
+  .switch-tabs {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .sw-btn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.24s var(--spring);
+  }
+  .sw-btn:hover { color: var(--text); border-color: var(--border-bright); }
+  .sw-btn.active {
+    background: rgba(94, 234, 212, 0.14);
+    border-color: rgba(94, 234, 212, 0.5);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .frame-outer {
+    position: relative;
+    padding: 2px;
+    border-radius: 22px;
+    background: linear-gradient(135deg, rgba(94,234,212,0.45), rgba(129,140,248,0.3), rgba(255,255,255,0.06), rgba(56,189,248,0.4));
+    background-size: 200% 200%;
+    animation: rim 9s ease-in-out infinite alternate;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.65), 0 0 80px rgba(56,189,248,0.09);
+    transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.35s var(--spring);
+  }
+
+  @keyframes rim {
+    from { background-position: 0% 50%; }
+    to   { background-position: 100% 50%; }
+  }
+
+  .frame-inner {
+    border-radius: 20px;
+    overflow: hidden;
+    background: #0c1018;
+    position: relative;
+    aspect-ratio: 1180 / 720;
+  }
+
+  .frame-inner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.38s ease, transform 0.55s var(--spring);
+  }
+
+  .frame-inner img.switching {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+
+  /* 通用段落标题 */
+  .sec-head {
+    text-align: center;
+    margin-bottom: 42px;
+  }
+  .sec-head .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .sec-head h2 {
+    font-size: clamp(26px, 3.8vw, 40px);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+  .sec-head p {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  /* Bento Grid（带光标聚光描边） */
+  .bento-section { padding: 48px 0 88px; }
+
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    position: relative;
+    padding: 26px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    transition: transform 0.28s var(--spring), border-color 0.25s ease, background 0.25s ease;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(280px circle at var(--cx, 50%) var(--cy, 50%), rgba(94,234,212,0.12), transparent 70%);
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--border-bright);
+    background: var(--surface-hover);
+  }
+  .card:hover::before { opacity: 1; }
+
+  .metric {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .card h3 { font-size: 16.5px; font-weight: 650; margin-bottom: 8px; }
+  .card p { font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+
+  /* 3 步使用 */
+  .steps-section { padding: 40px 0 88px; }
+
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .step-num {
+    display: inline-grid;
+    place-items: center;
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    background: rgba(94,234,212,0.12);
+    border: 1px solid rgba(94,234,212,0.34);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+
+  /* 三平台下载卡 */
+  .dl-section { padding: 40px 0 110px; }
+
+  .dl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .dl-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .dl-card .dl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.2s ease, transform 0.2s var(--spring);
+  }
+  .dl-card.featured .dl-btn {
+    background: linear-gradient(135deg, #5eead4, #38bdf8);
+    color: #061018;
+    border-color: transparent;
+  }
+  .dl-card .dl-btn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.12); }
+  .dl-card.featured .dl-btn:hover { opacity: 0.94; background: linear-gradient(135deg, #5eead4, #38bdf8); }
+
+  /* 滚动入场动画 */
+  .reveal {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity 0.65s var(--spring), transform 0.65s var(--spring);
+  }
+  .reveal.in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid var(--border);
+    padding: 28px 24px 40px;
+    text-align: center;
+    color: rgba(214,224,240,0.48);
+    font-size: 13px;
+  }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 860px) {
+    nav.nav-links a:not(.nav-cta) { display: none; }
+    .bento, .steps-grid, .dl-grid { grid-template-columns: 1fr; }
+    .hero { padding-top: 120px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-glow">
+  <div class="glow-orb glow-1"></div>
+  <div class="glow-orb glow-2"></div>
+</div>
+
+<header>
+  <a class="brand" href="#">
+    <span class="brand-mark">✦</span>
+    <span>Lume</span>
+  </a>
+  <nav class="nav-links">
+    <a href="#preview">界面预览</a>
+    <a href="#features">核心特性</a>
+    <a href="#usage">如何使用</a>
+    <a href="https://github.com/F-wb/lume-launcher" target="_blank" rel="noopener">GitHub</a>
+    <a class="nav-cta" href="#download">立即下载</a>
+  </nav>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero reveal">
+    <a class="ver-pill" id="verPill" href="https://github.com/F-wb/lume-launcher/releases/latest" target="_blank" rel="noopener">
+      <span class="ver-dot"></span>
+      <span id="verText">v0.4.0 已发布 · Windows / macOS / Linux 三平台开源</span>
+    </a>
+
+    <h1>
+      轻如无物，<span class="grad">秒启全应用</span>
+    </h1>
+    <p class="hero-sub">
+      仅 <strong>1.39 MB</strong> 的跨平台桌面与全局应用启动器。<br />
+      按下 <kbd>Alt</kbd> + <kbd>D</kbd>（macOS <kbd>⌥</kbd> + <kbd>D</kbd>）瞬间唤起，一屏聚合桌面、开始菜单、Web 应用与系统组件。
+    </p>
+
+    <div class="hero-actions">
+      <a class="btn-primary" id="heroDlBtn" href="https://github.com/F-wb/lume-launcher/releases/latest">
+        ⬇ 下载 Windows 安装包（1.39 MB）
+      </a>
+      <a class="btn-ghost" href="https://github.com/F-wb/lume-launcher" target="_blank" rel="noopener">
+        ★ GitHub 仓库
+      </a>
+    </div>
+    <p class="hero-meta">推荐直接使用安装包一键安装 · 单实例运行 · 支持覆盖升级无需先卸载</p>
+  </section>
+
+  <!-- 交互式主视觉预览 -->
+  <section class="showcase-section reveal" id="preview">
+    <div class="switch-tabs">
+      <button class="sw-btn active" data-img="assets/home-aurora.png">极光液态 · 原生高清</button>
+      <button class="sw-btn" data-img="assets/home-frost.png">冰晶霜白 · macOS 拟物</button>
+      <button class="sw-btn" data-img="assets/theme-ember.png">曜石流金 · 3D 浮雕</button>
+      <button class="sw-btn" data-img="assets/settings-panel.png">自定义排版与设置面板</button>
+    </div>
+
+    <div class="frame-outer" id="tiltFrame">
+      <div class="frame-inner">
+        <img id="previewImg" src="assets/home-aurora.png" alt="Lume 实拍界面预览" />
+      </div>
+    </div>
+  </section>
+
+  <!-- Bento Grid 卖点 -->
+  <section class="bento-section" id="features">
+    <div class="sec-head reveal">
+      <div class="eyebrow">PERFORMANCE & CRAFT</div>
+      <h2>极致轻量，但不妥协一帧体验</h2>
+      <p>基于 Rust + Tauri v2 与系统原生 WebView，告别 Electron 动辄 200MB 的臃肿负担。</p>
+    </div>
+
+    <div class="bento">
+      <article class="card reveal">
+        <div class="metric grad">1.39 MB</div>
+        <h3>安装包小到离谱</h3>
+        <p>Windows NSIS 安装包仅 1.39 MB，开启 LTO + strip 极致瘦身，秒下秒装。</p>
+      </article>
+      <article class="card reveal">
+        <div class="metric grad">0% CPU</div>
+        <h3>事件驱动，闲置零打扰</h3>
+        <p>后台常驻系统托盘无轮询空转，内存约 35~45 MB，内置单实例锁杜绝重复多开。</p>
+      </article>
+      <article class="card reveal">
+        <div class="metric grad">320 Hz</div>
+        <h3>原生跟随屏幕刷新率</h3>
+        <p>GPU 合成层磁吸弹簧焦点框与错峰弹入动画，60 / 144 / 240 / 320 Hz 全部丝滑满帧。</p>
+      </article>
+      <article class="card reveal">
+        <h3>256px 原生 ARGB 高清图标</h3>
+        <p>深度适配 Chrome/Edge PWA、UWP 微软商店、系统工具与 MSI 快捷方式，零黑块、零模糊、零占位图。</p>
+      </article>
+      <article class="card reveal">
+        <h3>4 套主题 × 4 种图标风格</h3>
+        <p>极光液态、曜石流金、冰晶霜白、棱镜霓虹，自由搭配原生高清、Fluent 3D、macOS 拟物与 3D 浮雕。</p>
+      </article>
+      <article class="card reveal">
+        <h3>全自由排版 + 自动检查更新</h3>
+        <p>列数、图标大小、间距、圆角、毛玻璃浓度、1/2 行标题实时预览；支持开机自启、失焦收起与一键检查新版。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 3 步使用 -->
+  <section class="steps-section" id="usage">
+    <div class="sec-head reveal">
+      <div class="eyebrow">QUICK START</div>
+      <h2>3 步上手，指尖秒启</h2>
+    </div>
+
+    <div class="steps-grid">
+      <article class="card reveal">
+        <div class="step-num">1</div>
+        <h3>下载并安装</h3>
+        <p>前往下方或 Releases 下载对应平台安装包，双击即可完成安装并常驻系统托盘。</p>
+      </article>
+      <article class="card reveal">
+        <div class="step-num">2</div>
+        <h3>按 Alt + D 随时唤起</h3>
+        <p>无论在浏览器还是编辑器里，按下 <b>Alt + D</b>（macOS <b>⌥ + D</b>）立即顶置弹出并聚焦搜索框。</p>
+      </article>
+      <article class="card reveal">
+        <div class="step-num">3</div>
+        <h3>拼音首字母秒搜启动</h3>
+        <p>直接输入英文模糊词或拼音首字母（如 <b>wx</b>、<b>jsq</b>、<b>zd</b>），方向键选中后按 <b>Enter</b> 启动。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 三平台下载 -->
+  <section class="dl-section" id="download">
+    <div class="sec-head reveal">
+      <div class="eyebrow">DOWNLOAD</div>
+      <h2>选择你的系统，立即体验</h2>
+      <p>开源免费 · 无广告 · 无遥测 · 推荐直接使用安装包</p>
+    </div>
+
+    <div class="dl-grid">
+      <article class="card dl-card featured reveal">
+        <div>
+          <h3>Windows 10 / 11 (x64)</h3>
+          <p>推荐 NSIS 安装包（仅 1.39 MB），支持直接覆盖升级与开机自启；亦提供绿色版。</p>
+        </div>
+        <a class="dl-btn" id="dlWin" href="https://github.com/F-wb/lume-launcher/releases/latest">下载 .exe 安装包</a>
+      </article>
+      <article class="card dl-card reveal">
+        <div>
+          <h3>macOS (Apple Silicon)</h3>
+          <p>自动扫描 Applications 与桌面 .app，支持 <code>⌥ + D</code> 全局唤起与高清 .icns 图标。</p>
+        </div>
+        <a class="dl-btn" id="dlMac" href="https://github.com/F-wb/lume-launcher/releases/latest">下载 .dmg 安装包</a>
+      </article>
+      <article class="card dl-card reveal">
+        <div>
+          <h3>Linux (x64)</h3>
+          <p>支持桌面、系统 <code>.desktop</code>、Snap 与 Flatpak 应用扫描，兼容主流发行版。</p>
+        </div>
+        <a class="dl-btn" id="dlLinux" href="https://github.com/F-wb/lume-launcher/releases/latest">下载 .deb / .AppImage</a>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>✦ Lume · Built with Rust &amp; Tauri v2 · <a href="https://github.com/F-wb/lume-launcher" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/F-wb/lume-launcher/releases" target="_blank" rel="noopener">Releases</a></p>
+</footer>
+
+<script>
+// 1. 切换实拍主题截图（丝滑淡入淡出）
+const imgEl = document.getElementById("previewImg");
+document.querySelectorAll(".sw-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (btn.classList.contains("active")) return;
+    document.querySelectorAll(".sw-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    imgEl.classList.add("switching");
+    const nextSrc = btn.dataset.img;
+    setTimeout(() => {
+      imgEl.src = nextSrc;
+      imgEl.onload = () => imgEl.classList.remove("switching");
+      setTimeout(() => imgEl.classList.remove("switching"), 120);
+    }, 180);
+  });
+});
+
+// 2. 主视觉轻微 3D 透视跟随
+const frame = document.getElementById("tiltFrame");
+frame.addEventListener("pointermove", (e) => {
+  const r = frame.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width - 0.5;
+  const py = (e.clientY - r.top) / r.height - 0.5;
+  frame.style.setProperty("--ry", `${(px * 4).toFixed(2)}deg`);
+  frame.style.setProperty("--rx", `${(-py * 3).toFixed(2)}deg`);
+});
+frame.addEventListener("pointerleave", () => {
+  frame.style.setProperty("--rx", "0deg");
+  frame.style.setProperty("--ry", "0deg");
+});
+
+// 3. Bento 卡片光标聚光描边
+document.querySelectorAll(".card").forEach(card => {
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--cx", `${e.clientX - r.left}px`);
+    card.style.setProperty("--cy", `${e.clientY - r.top}px`);
+  });
+});
+
+// 4. 滚动弹性入场
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(en => {
+    if (en.isIntersecting) {
+      en.target.classList.add("in");
+      io.unobserve(en.target);
+    }
+  });
+}, { threshold: 0.12 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+// 5. 自动拉取 GitHub Releases 最新版本与三平台下载直链
+fetch("https://api.github.com/repos/F-wb/lume-launcher/releases/latest")
+  .then(r => r.ok ? r.json() : null)
+  .then(data => {
+    if (!data?.tag_name) return;
+    document.getElementById("verText").textContent = `${data.tag_name} 已发布 · 点击直达下载`;
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const win = assets.find(a => /setup\.exe$/i.test(a.name));
+    const mac = assets.find(a => /\.dmg$/i.test(a.name));
+    const lin = assets.find(a => /\.deb$|\.AppImage$/i.test(a.name));
+    if (win) {
+      document.getElementById("dlWin").href = win.browser_download_url;
+      document.getElementById("heroDlBtn").href = win.browser_download_url;
+      document.getElementById("heroDlBtn").textContent = `⬇ 下载 Windows 安装包 (${data.tag_name})`;
+    }
+    if (mac) document.getElementById("dlMac").href = mac.browser_download_url;
+    if (lin) document.getElementById("dlLinux").href = lin.browser_download_url;
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
