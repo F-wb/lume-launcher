@@ -146,7 +146,7 @@ fn extract_icons_batch(paths: &[PathBuf]) {
         return;
     }
 
-    let chunk = &pairs[..pairs.len().min(200)];
+    let chunk = &pairs[..pairs.len().min(400)];
     let payload = serde_json::to_string(chunk).unwrap_or_default();
     let tmp_json = cache_dir.join(format!("_batch_hd_{}.json", std::process::id()));
     if fs::write(&tmp_json, payload).is_err() {
@@ -249,6 +249,16 @@ foreach ($pair in $pairs) {{
                 }}
             }} catch {{
                 $saved = $false
+            }}
+        }}
+
+        # 0. shell:AppsFolder\... 虚拟项（UWP / 系统应用 / 控制面板 / 文件资源管理器等）：直接用 IShellItemImageFactory
+        if (-not $saved -and $src.StartsWith('shell:AppsFolder\', [System.StringComparison]::OrdinalIgnoreCase)) {{
+            $bmp = [ShellIconHD]::GetHighResBitmap($src, 128)
+            if ($bmp -ne $null) {{
+                $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png)
+                $bmp.Dispose()
+                $saved = $true
             }}
         }}
 
@@ -390,17 +400,45 @@ pub fn scan() -> Vec<AppItem> {
     }
 
     // 3. shell:AppsFolder（UWP / 微软商店 / 系统原生应用）
-    for app in scan_apps_folder() {
+    let mut apps_folder_items = scan_apps_folder();
+    let sys_tool_items = builtin_system_tools();
+
+    // 为 shell:AppsFolder 与内置系统工具批量提取 128x128 原生高清图标
+    let mut shell_targets: Vec<PathBuf> = Vec::new();
+    let mut seen_for_extract = seen_names.clone();
+    for app in &apps_folder_items {
+        let nl = app.name.to_lowercase();
+        if seen_for_extract.insert(nl) {
+            shell_targets.push(PathBuf::from(format!(r"shell:AppsFolder\{}", app.target)));
+        }
+    }
+    let sys_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+    for tool in &sys_tool_items {
+        let nl = tool.name.to_lowercase();
+        if seen_for_extract.insert(nl) {
+            shell_targets.push(PathBuf::from(&sys_root).join("System32").join(&tool.target));
+        }
+    }
+    extract_icons_batch(&shell_targets);
+
+    for mut app in apps_folder_items.drain(..) {
         let nl = app.name.to_lowercase();
         if seen_names.insert(nl) {
+            let shell_key = format!(r"shell:AppsFolder\{}", app.target);
+            let icon_file = cache_dir.join(format!("{}.png", stable_hash(&shell_key)));
+            app.icon_data = read_icon_data_url(&icon_file);
             items.push(app);
         }
     }
 
     // 4. 经典系统工具兜底
-    for tool in builtin_system_tools() {
+    for mut tool in sys_tool_items {
         let nl = tool.name.to_lowercase();
         if seen_names.insert(nl) {
+            let full = PathBuf::from(&sys_root).join("System32").join(&tool.target);
+            let key = full.to_string_lossy().to_string();
+            let icon_file = cache_dir.join(format!("{}.png", stable_hash(&key)));
+            tool.icon_data = read_icon_data_url(&icon_file);
             items.push(tool);
         }
     }
