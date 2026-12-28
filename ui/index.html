@@ -352,8 +352,8 @@
     max-height: calc(82vh - 3px);
     border-radius: var(--radius);
     background: rgba(var(--panel-rgb), var(--panel-alpha));
-    backdrop-filter: blur(42px) saturate(165%);
-    -webkit-backdrop-filter: blur(42px) saturate(165%);
+    backdrop-filter: blur(24px) saturate(145%);
+    -webkit-backdrop-filter: blur(24px) saturate(145%);
     box-shadow: 0 1px 0 var(--panel-inner-glow) inset;
     display: flex;
     flex-direction: column;
@@ -1015,7 +1015,7 @@
   <main class="lume-panel" id="panel" role="dialog" aria-label="Lume 启动器">
     <div class="cursor-glow" id="cursorGlow"></div>
 
-    <div class="top-bar">
+    <div class="top-bar" data-tauri-drag-region>
       <div class="search-wrap">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"></circle>
@@ -1118,6 +1118,7 @@
     <div class="bottom-bar">
       <div id="statusText">↑↓←→ 磁吸弹簧选择 · Enter 启动 · Alt+D 收起/唤起 · 鼠标滑过体验 Fluent 流光</div>
       <div class="bottom-actions">
+        <button class="action-btn" id="rescanBtn" style="display:none">重新扫描</button>
         <button class="action-btn" id="editBtn">编辑排序</button>
         <button class="action-btn" id="settingsBtn">自定义排版</button>
       </div>
@@ -1682,15 +1683,13 @@ async function initTauriRuntime() {
       document.getElementById("rngAlpha").value = g.alpha; document.getElementById("valAlpha").textContent = `${g.alpha}%`;
     }
     hiddenIds = Array.isArray(cfg?.hidden_ids) ? cfg.hidden_ids : [];
+    const tauriListen = window.__TAURI__?.event?.listen || null;
     const pinnedSet = new Set(Array.isArray(cfg?.pinned_ids) ? cfg.pinned_ids : []);
     const orderList = Array.isArray(cfg?.custom_order) ? cfg.custom_order : [];
     const orderMap = new Map(orderList.map((id, i) => [id, i]));
 
-    let rawApps = await tauriInvoke("list_apps");
-    if (!Array.isArray(rawApps) || rawApps.length === 0) {
-      rawApps = await tauriInvoke("rescan_apps");
-    }
-    if (Array.isArray(rawApps) && rawApps.length > 0) {
+    function applyRawApps(rawApps) {
+      if (!Array.isArray(rawApps) || rawApps.length === 0) return false;
       apps = rawApps
         .filter(a => !hiddenIds.includes(a.id))
         .map(a => ({
@@ -1706,7 +1705,52 @@ async function initTauriRuntime() {
           icon: "deskbox"
         }));
       apps.sort((a, b) => (orderMap.get(a.id) ?? 99999) - (orderMap.get(b.id) ?? 99999));
-      renderGrid(true);
+      renderGrid(false);
+      return true;
+    }
+
+    // 1. 立即非阻塞显示本地缓存
+    const rawApps = await tauriInvoke("list_apps");
+    if (!applyRawApps(rawApps)) {
+      apps = [];
+      elGrid.innerHTML = `<div class="empty-state">正在后台扫描本机应用与系统组件，请稍候…</div>`;
+      elFocus.style.opacity = "0";
+      elTotal.textContent = "0";
+      tauriInvoke("rescan_apps").catch(() => {});
+    }
+
+    // 2. 监听后台扫描完成推送事件（永不阻塞 UI 线程）
+    if (typeof tauriListen === "function") {
+      tauriListen("apps-updated", (event) => {
+        if (applyRawApps(event.payload)) {
+          showToast(`扫描完成，已聚合 ${apps.length} 个应用与系统组件`);
+        }
+      }).catch(() => {});
+    }
+
+    // 3. 兜底轮询（万一初次扫描比事件监听更早完成）
+    if (apps.length === 0) {
+      const poll = setInterval(async () => {
+        try {
+          const fresh = await tauriInvoke("list_apps");
+          if (applyRawApps(fresh)) {
+            clearInterval(poll);
+            showToast(`扫描完成，已聚合 ${apps.length} 个应用与系统组件`);
+          }
+        } catch {
+          clearInterval(poll);
+        }
+      }, 800);
+      setTimeout(() => clearInterval(poll), 30000);
+    }
+
+    const rescanBtn = document.getElementById("rescanBtn");
+    if (rescanBtn) {
+      rescanBtn.style.display = "inline-flex";
+      rescanBtn.addEventListener("click", () => {
+        showToast("正在后台重新扫描…");
+        tauriInvoke("rescan_apps").catch(() => {});
+      });
     }
   } catch (err) {
     console.warn("Tauri init fallback:", err);

@@ -1,6 +1,6 @@
 {
   "name": "lume-launcher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "极致轻量跨平台桌面与应用启动器（Windows .exe / macOS .app）",
   "scripts": {

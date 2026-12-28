@@ -132,7 +132,7 @@ fn extract_icons_batch(paths: &[PathBuf]) {
     // 控制单批数量避免首次扫描命令行过长
     let chunk = &pairs[..pairs.len().min(120)];
     let payload = serde_json::to_string(chunk).unwrap_or_default();
-    let tmp_json = cache_dir.join("_batch_icons.json");
+    let tmp_json = cache_dir.join(format!("_batch_icons_{}.json", std::process::id()));
     if fs::write(&tmp_json, payload).is_err() {
         return;
     }

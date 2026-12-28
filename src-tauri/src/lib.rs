@@ -3,14 +3,41 @@ mod scanner;
 mod storage;
 
 use model::{AppConfig, AppItem};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 struct AppState {
     apps: Mutex<Vec<AppItem>>,
+    scanning: AtomicBool,
+}
+
+fn spawn_background_scan(app: AppHandle) {
+    let Some(st) = app.try_state::<AppState>() else {
+        return;
+    };
+    // 防重入：同一时间只允许一个扫描线程运行，绝不抢写临时文件
+    if st.scanning.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let fresh = scanner::scan_all_apps();
+        if !fresh.is_empty() {
+            storage::save_apps_cache(&fresh);
+            if let Some(state) = app.try_state::<AppState>() {
+                if let Ok(mut g) = state.apps.lock() {
+                    *g = fresh.clone();
+                }
+            }
+            let _ = app.emit("apps-updated", &fresh);
+        }
+        if let Some(state) = app.try_state::<AppState>() {
+            state.scanning.store(false, Ordering::SeqCst);
+        }
+    });
 }
 
 fn toggle_main_window(app: &AppHandle) {
@@ -43,13 +70,8 @@ fn list_apps(state: State<'_, AppState>) -> Vec<AppItem> {
 }
 
 #[tauri::command]
-fn rescan_apps(state: State<'_, AppState>) -> Vec<AppItem> {
-    let fresh = scanner::scan_all_apps();
-    storage::save_apps_cache(&fresh);
-    if let Ok(mut guard) = state.apps.lock() {
-        *guard = fresh.clone();
-    }
-    fresh
+fn rescan_apps(app: AppHandle) {
+    spawn_background_scan(app);
 }
 
 #[tauri::command]
@@ -90,6 +112,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState {
             apps: Mutex::new(cached),
+            scanning: AtomicBool::new(false),
         })
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -119,37 +142,15 @@ pub fn run() {
                     .menu(&menu)
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => toggle_main_window(app),
-                        "rescan" => {
-                            let handle = app.clone();
-                            std::thread::spawn(move || {
-                                let fresh = scanner::scan_all_apps();
-                                storage::save_apps_cache(&fresh);
-                                if let Some(st) = handle.try_state::<AppState>() {
-                                    if let Ok(mut g) = st.apps.lock() {
-                                        *g = fresh;
-                                    }
-                                }
-                            });
-                        }
+                        "rescan" => spawn_background_scan(app.clone()),
                         "quit" => app.exit(0),
                         _ => {}
                     })
                     .build(app);
             }
 
-            // 后台线程静默扫描全应用，不阻塞首帧唤起
-            let handle = app.handle().clone();
-            std::thread::spawn(move || {
-                let fresh = scanner::scan_all_apps();
-                if !fresh.is_empty() {
-                    storage::save_apps_cache(&fresh);
-                    if let Some(st) = handle.try_state::<AppState>() {
-                        if let Ok(mut g) = st.apps.lock() {
-                            *g = fresh;
-                        }
-                    }
-                }
-            });
+            // 后台线程静默扫描全应用，完成后通过 `apps-updated` 事件通知前端无感刷新
+            spawn_background_scan(app.handle().clone());
 
             Ok(())
         })
