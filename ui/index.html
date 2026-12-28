@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="aurora">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lume — 原生图标与动态主题交互原型</title>
+<style>
+  /* ================= 4 套精选动态主题 ================= */
+  :root,
+  html[data-theme="aurora"] {
+    --cols: 10;
+    --icon-size: 52px;
+    --gap-x: 12px;
+    --gap-y: 16px;
+    --radius: 24px;
+    --panel-alpha: 0.64;
+    --label-lines: 2;
+
+    --bg-base: #070b14;
+    --orb-1: rgba(45, 212, 191, 0.34);
+    --orb-2: rgba(99, 102, 241, 0.38);
+    --orb-3: rgba(56, 189, 248, 0.28);
+
+    --panel-rgb: 14, 18, 28;
+    --panel-border: rgba(255, 255, 255, 0.14);
+    --panel-inner-glow: rgba(165, 243, 252, 0.16);
+    --rim-gradient: linear-gradient(125deg, rgba(94,234,212,0.55), rgba(129,140,248,0.35), rgba(255,255,255,0.06), rgba(56,189,248,0.45));
+
+    --accent: #5eead4;
+    --accent-2: #818cf8;
+    --accent-soft: rgba(94, 234, 212, 0.14);
+    --accent-border: rgba(94, 234, 212, 0.5);
+    --focus-glow: rgba(94, 234, 212, 0.28);
+    --spotlight: rgba(165, 243, 252, 0.16);
+    --spotlight-edge: rgba(125, 211, 252, 0.55);
+
+    --text-main: #f4f7fb;
+    --text-sub: rgba(226, 236, 250, 0.62);
+    --surface-1: rgba(255, 255, 255, 0.055);
+    --surface-hover: rgba(255, 255, 255, 0.09);
+    --bar-bg: rgba(8, 12, 20, 0.36);
+    --shadow: 0 36px 96px rgba(0, 0, 0, 0.62);
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html[data-theme="ember"] {
+    --bg-base: #0c0907;
+    --orb-1: rgba(245, 158, 11, 0.30);
+    --orb-2: rgba(217, 119, 6, 0.24);
+    --orb-3: rgba(120, 53, 15, 0.40);
+
+    --panel-rgb: 22, 17, 13;
+    --panel-border: rgba(251, 191, 36, 0.18);
+    --panel-inner-glow: rgba(253, 230, 138, 0.14);
+    --rim-gradient: linear-gradient(125deg, rgba(251,191,36,0.58), rgba(245,158,11,0.28), rgba(255,255,255,0.05), rgba(253,230,138,0.42));
+
+    --accent: #fbbf24;
+    --accent-2: #f59e0b;
+    --accent-soft: rgba(251, 191, 36, 0.14);
+    --accent-border: rgba(251, 191, 36, 0.55);
+    --focus-glow: rgba(245, 158, 11, 0.28);
+    --spotlight: rgba(253, 230, 138, 0.14);
+    --spotlight-edge: rgba(251, 191, 36, 0.58);
+
+    --text-main: #fdf8ee;
+    --text-sub: rgba(245, 228, 196, 0.60);
+    --surface-1: rgba(255, 240, 210, 0.055);
+    --surface-hover: rgba(255, 240, 210, 0.095);
+    --bar-bg: rgba(12, 9, 6, 0.42);
+    --shadow: 0 36px 96px rgba(0, 0, 0, 0.68);
+  }
+
+  html[data-theme="frost"] {
+    --bg-base: #e9eff8;
+    --orb-1: rgba(96, 165, 250, 0.36);
+    --orb-2: rgba(192, 132, 252, 0.24);
+    --orb-3: rgba(56, 189, 248, 0.30);
+
+    --panel-rgb: 248, 251, 255;
+    --panel-border: rgba(255, 255, 255, 0.85);
+    --panel-inner-glow: rgba(255, 255, 255, 0.9);
+    --rim-gradient: linear-gradient(125deg, rgba(255,255,255,0.95), rgba(59,130,246,0.32), rgba(255,255,255,0.6), rgba(168,85,247,0.28));
+
+    --accent: #2563eb;
+    --accent-2: #7c3aed;
+    --accent-soft: rgba(37, 99, 235, 0.12);
+    --accent-border: rgba(37, 99, 235, 0.42);
+    --focus-glow: rgba(37, 99, 235, 0.18);
+    --spotlight: rgba(37, 99, 235, 0.09);
+    --spotlight-edge: rgba(59, 130, 246, 0.45);
+
+    --text-main: #0f172a;
+    --text-sub: rgba(30, 41, 59, 0.62);
+    --surface-1: rgba(15, 23, 42, 0.045);
+    --surface-hover: rgba(15, 23, 42, 0.075);
+    --bar-bg: rgba(255, 255, 255, 0.45);
+    --shadow: 0 32px 84px rgba(15, 23, 42, 0.18);
+  }
+
+  html[data-theme="prism"] {
+    --bg-base: #090616;
+    --orb-1: rgba(236, 72, 153, 0.34);
+    --orb-2: rgba(56, 189, 248, 0.34);
+    --orb-3: rgba(168, 85, 247, 0.42);
+
+    --panel-rgb: 18, 12, 32;
+    --panel-border: rgba(216, 180, 254, 0.2);
+    --panel-inner-glow: rgba(244, 114, 182, 0.16);
+    --rim-gradient: linear-gradient(125deg, rgba(244,114,182,0.65), rgba(168,85,247,0.55), rgba(56,189,248,0.6), rgba(244,114,182,0.35));
+
+    --accent: #f472b6;
+    --accent-2: #38bdf8;
+    --accent-soft: rgba(168, 85, 247, 0.2);
+    --accent-border: rgba(244, 114, 182, 0.55);
+    --focus-glow: rgba(192, 132, 252, 0.35);
+    --spotlight: rgba(244, 114, 182, 0.16);
+    --spotlight-edge: rgba(56, 189, 248, 0.65);
+
+    --text-main: #faf5ff;
+    --text-sub: rgba(233, 213, 255, 0.65);
+    --surface-1: rgba(255, 255, 255, 0.06);
+    --surface-hover: rgba(255, 255, 255, 0.105);
+    --bar-bg: rgba(10, 6, 22, 0.42);
+    --shadow: 0 36px 98px rgba(0, 0, 0, 0.68);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  body {
+    min-height: 100vh;
+    overflow: hidden;
+    font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    color: var(--text-main);
+    background: var(--bg-base);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background 0.55s ease, color 0.35s ease;
+  }
+
+  /* 流动动态极光背景层 */
+  .ambient {
+    position: fixed;
+    inset: -12%;
+    overflow: hidden;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(88px);
+    will-change: transform;
+    transition: background 0.7s ease;
+  }
+
+  .orb-1 {
+    width: 56vw; height: 56vw;
+    top: -14%; left: -6%;
+    background: radial-gradient(circle, var(--orb-1) 0%, transparent 70%);
+    animation: floatA 18s ease-in-out infinite alternate;
+  }
+
+  .orb-2 {
+    width: 52vw; height: 52vw;
+    bottom: -18%; right: -4%;
+    background: radial-gradient(circle, var(--orb-2) 0%, transparent 70%);
+    animation: floatB 22s ease-in-out infinite alternate;
+  }
+
+  .orb-3 {
+    width: 40vw; height: 40vw;
+    top: 22%; right: 18%;
+    background: radial-gradient(circle, var(--orb-3) 0%, transparent 72%);
+    animation: floatC 15s ease-in-out infinite alternate;
+  }
+
+  @keyframes floatA {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(9%, 11%) scale(1.12); }
+  }
+  @keyframes floatB {
+    from { transform: translate(0, 0) scale(1.04); }
+    to { transform: translate(-10%, -8%) scale(0.96); }
+  }
+  @keyframes floatC {
+    from { transform: translate(0, 0) scale(0.94); }
+    to { transform: translate(-8%, 12%) scale(1.08); }
+  }
+
+  /* 细腻胶片噪点，让玻璃质感瞬间高级 */
+  .noise {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* 顶部悬浮状态栏（左：主题切换，右：性能胶囊） */
+  .theme-bar {
+    position: fixed;
+    top: 16px;
+    left: 20px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 6px;
+    border-radius: 999px;
+    background: rgba(var(--panel-rgb), 0.52);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  }
+
+  .theme-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.22s ease, color 0.22s ease, transform 0.2s var(--spring);
+  }
+
+  .theme-chip:hover { color: var(--text-main); }
+  .theme-chip.active {
+    background: var(--accent-soft);
+    color: var(--text-main);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--accent-border) inset;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
+  }
+
+  .perf-pill {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-sub);
+    background: rgba(var(--panel-rgb), 0.52);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(18px);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perf-pill b { color: var(--accent); font-weight: 600; }
+
+  /* 隐藏态唤起按钮 */
+  .summon-fab {
+    position: fixed;
+    bottom: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(var(--panel-rgb), 0.72);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(20px);
+    color: var(--text-main);
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: transform 0.28s var(--spring), opacity 0.25s ease;
+    z-index: 15;
+  }
+  .summon-fab:hover { transform: translateX(-50%) scale(1.04); }
+  .summon-fab.hidden { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(10px) scale(0.95); }
+
+  /* 模拟 Windows 11 任务栏 */
+  .taskbar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 46px;
+    background: rgba(var(--panel-rgb), 0.5);
+    border-top: 1px solid var(--panel-border);
+    backdrop-filter: blur(24px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    z-index: 5;
+  }
+
+  .tb-icon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    background: var(--surface-1);
+    display: grid; place-items: center;
+    font-size: 14px;
+    cursor: pointer;
+    color: var(--text-main);
+    transition: background 0.18s ease, transform 0.2s var(--spring);
+  }
+  .tb-icon:hover { background: var(--surface-hover); transform: translateY(-2px); }
+
+  /* ================= Lume 主面板（带流光描边） ================= */
+  .lume-shell {
+    position: relative;
+    z-index: 10;
+    width: min(1190px, 94vw);
+    max-height: 82vh;
+    padding: 1.5px;
+    border-radius: calc(var(--radius) + 1.5px);
+    background: var(--rim-gradient);
+    background-size: 200% 200%;
+    animation: rimFlow 10s ease-in-out infinite alternate;
+    box-shadow: var(--shadow);
+    transform-origin: center center;
+    transition:
+      transform 0.42s var(--spring),
+      opacity 0.25s ease,
+      border-radius 0.2s ease,
+      box-shadow 0.4s ease;
+  }
+
+  @keyframes rimFlow {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+
+  .lume-shell.closed {
+    opacity: 0;
+    transform: scale(0.94) translateY(14px);
+    pointer-events: none;
+  }
+
+  .lume-panel {
+    position: relative;
+    width: 100%;
+    max-height: calc(82vh - 3px);
+    border-radius: var(--radius);
+    background: rgba(var(--panel-rgb), var(--panel-alpha));
+    backdrop-filter: blur(42px) saturate(165%);
+    -webkit-backdrop-filter: blur(42px) saturate(165%);
+    box-shadow: 0 1px 0 var(--panel-inner-glow) inset;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.35s ease, border-radius 0.2s ease;
+  }
+
+  /* 面板级光标聚光灯（Reveal Effect） */
+  .cursor-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), var(--spotlight), transparent 65%);
+    z-index: 0;
+  }
+
+  .lume-panel:hover .cursor-glow {
+    opacity: 1;
+  }
+
+  .top-bar, .tabs-bar, .body-wrap, .bottom-bar {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 顶部搜索栏 */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+
+  .search-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface-1);
+    border: 1px solid var(--panel-border);
+    border-radius: 13px;
+    padding: 10px 14px;
+    transition: border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+  }
+
+  .search-wrap:focus-within {
+    border-color: var(--accent-border);
+    background: var(--surface-hover);
+    box-shadow: 0 0 0 3px var(--focus-glow);
+  }
+
+  .search-icon { width: 17px; height: 17px; color: var(--text-sub); flex-shrink: 0; }
+
+  .search-input {
+    width: 100%;
+    border: none; outline: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 15px;
+    font-family: inherit;
+  }
+  .search-input::placeholder { color: var(--text-sub); opacity: 0.72; }
+
+  .hotkey-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--surface-1);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 5px 9px;
+    cursor: pointer;
+    transition: transform 0.2s var(--spring), background 0.2s ease;
+  }
+  .hotkey-badge:hover { background: var(--accent-soft); border-color: var(--accent-border); transform: scale(1.04); }
+
+  .close-btn {
+    width: 32px; height: 32px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    cursor: pointer;
+    display: grid; place-items: center;
+    font-size: 15px;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .close-btn:hover { background: var(--surface-hover); color: var(--text-main); }
+
+  /* 分类标签栏 */
+  .tabs-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px 4px;
+    gap: 12px;
+  }
+
+  .tabs {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    background: var(--surface-1);
+    border-radius: 11px;
+    border: 1px solid var(--panel-border);
+  }
+
+  .tab-pill {
+    position: absolute;
+    top: 3px; bottom: 3px; left: 3px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    box-shadow: 0 0 14px var(--focus-glow);
+    transition: transform 0.36s var(--spring), width 0.36s var(--spring);
+    pointer-events: none;
+  }
+
+  .tab-btn {
+    position: relative;
+    z-index: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 12.5px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    font-family: inherit;
+  }
+  .tab-btn.active { color: var(--text-main); font-weight: 600; }
+
+  .source-legend {
+    font-size: 11.5px;
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .source-legend i {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  /* 网格与侧滑面板 */
+  .body-wrap {
+    display: flex;
+    flex: 1;
+    min-height: 370px;
+    overflow: hidden;
+  }
+
+  .grid-scroll {
+    flex: 1;
+    position: relative;
+    overflow-y: auto;
+    padding: 16px 20px 22px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  }
+
+  /* 独立磁吸弹簧焦点框 */
+  .magnetic-focus {
+    position: absolute;
+    top: 0; left: 0;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), 0 0 18px var(--focus-glow);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition:
+      transform 0.34s var(--spring),
+      width 0.34s var(--spring),
+      height 0.34s var(--spring),
+      opacity 0.2s ease;
+  }
+
+  .app-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    column-gap: var(--gap-x);
+    row-gap: var(--gap-y);
+    align-items: start;
+  }
+
+  .app-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 6px 8px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.24s var(--spring), background 0.18s ease, opacity 0.2s ease;
+    animation: itemIn 0.38s var(--spring) backwards;
+    animation-delay: calc(var(--i, 0) * 10ms);
+  }
+
+  @keyframes itemIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .app-item:hover:not(.is-selected) {
+    background: var(--surface-hover);
+    transform: translateY(-2px);
+  }
+
+  .app-item.is-selected {
+    transform: none;
+  }
+
+  .edit-mode .app-item {
+    cursor: grab;
+    background: var(--surface-1);
+    box-shadow: 0 0 0 1px var(--panel-border) inset;
+  }
+
+  .app-item.dragging { opacity: 0.4; transform: scale(0.94); }
+  .app-item.drag-over {
+    box-shadow: 0 0 0 1.5px var(--accent) inset;
+    background: var(--accent-soft);
+    transform: scale(1.04);
+  }
+
+  /* ================= 4 种图标风格切换（与 4 套动态主题自由组合） ================= */
+  .icon-native {
+    position: relative;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.28s var(--spring), filter 0.28s ease, background 0.3s ease, box-shadow 0.3s ease, border-radius 0.28s ease, padding 0.28s ease;
+  }
+
+  .icon-native img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    transform: scale(var(--icon-scale, 1));
+    transition: transform 0.28s var(--spring), filter 0.28s ease;
+  }
+
+  /* Tauri 桌面真机模式下使用透明无边框窗口，隐藏模拟壁纸/任务栏 */
+  body.is-tauri {
+    background: transparent !important;
+  }
+  body.is-tauri .ambient,
+  body.is-tauri .noise,
+  body.is-tauri .taskbar,
+  body.is-tauri .summon-fab {
+    display: none !important;
+  }
+  body.is-tauri .lume-shell {
+    width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    box-shadow: none;
+  }
+  body.is-tauri .lume-panel {
+    height: 100%;
+    max-height: 100%;
+  }
+
+  .icon-native svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    transform: scale(var(--icon-scale, 1));
+    transform-origin: center center;
+    transition: transform 0.28s var(--spring), filter 0.28s ease;
+  }
+
+  /* 1. 原生高清：100% 透明轮廓，光学面积均衡，零多余底框 */
+  html[data-icon-style="native"] .icon-native,
+  :root .icon-native {
+    padding: 4%;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+  }
+  html[data-icon-style="native"] .app-item:hover .icon-native,
+  :root .app-item:hover .icon-native {
+    transform: scale(1.1) translateY(-2px);
+    filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.36));
+  }
+
+  /* 2. Fluent 3D（微软立体黏土质感）：黄金 11% 内边距 + 光学等大 */
+  html[data-icon-style="fluent3d"] .icon-native {
+    padding: 11%;
+    border-radius: 28%;
+    background:
+      radial-gradient(110% 90% at 28% 18%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(0, 0, 0, 0.14) 100%),
+      linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04));
+    box-shadow:
+      0 10px 18px -4px rgba(0, 0, 0, 0.36),
+      0 3px 0 rgba(0, 0, 0, 0.22),
+      0 2px 3px rgba(255, 255, 255, 0.42) inset,
+      0 -3px 6px rgba(0, 0, 0, 0.24) inset;
+    filter: saturate(1.22) contrast(1.04);
+  }
+  html[data-icon-style="fluent3d"] .icon-native svg {
+    filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.28));
+  }
+  html[data-icon-style="fluent3d"] .app-item:hover .icon-native {
+    transform: scale(1.12) translateY(-4px) rotate(-2deg);
+    box-shadow:
+      0 16px 26px -4px rgba(0, 0, 0, 0.42),
+      0 4px 0 rgba(0, 0, 0, 0.22),
+      0 2px 4px rgba(255, 255, 255, 0.5) inset,
+      0 -3px 6px rgba(0, 0, 0, 0.24) inset;
+  }
+
+  /* 3. macOS 拟物（超椭圆 Squircle 玻璃徽章）：黄金 11% 内边距 + 光学等大 */
+  html[data-icon-style="macos"] .icon-native {
+    padding: 11%;
+    border-radius: 24%;
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.06) 44%, rgba(0, 0, 0, 0.16) 100%),
+      rgba(var(--panel-rgb), 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow:
+      0 12px 22px -6px rgba(0, 0, 0, 0.44),
+      0 1px 0 rgba(255, 255, 255, 0.46) inset,
+      0 -1px 0 rgba(0, 0, 0, 0.28) inset;
+    overflow: hidden;
+  }
+  html[data-icon-style="macos"] .icon-native::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 42%);
+    pointer-events: none;
+  }
+  html[data-icon-style="macos"] .icon-native svg {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+  }
+  html[data-icon-style="macos"] .app-item:hover .icon-native {
+    transform: scale(1.09) translateY(-3px);
+    border-color: rgba(255, 255, 255, 0.42);
+    box-shadow:
+      0 18px 30px -6px rgba(0, 0, 0, 0.5),
+      0 1px 0 rgba(255, 255, 255, 0.58) inset;
+  }
+
+  /* 4. 3D Fluency（霓虹浮雕）：黄金 11% 内边距 + 随主题色散发的彩色背光折射 */
+  html[data-icon-style="fluency"] .icon-native {
+    padding: 11%;
+    border-radius: 26%;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(var(--panel-rgb), 0.78));
+    border: 1px solid var(--accent-border);
+    box-shadow:
+      0 8px 20px -4px var(--focus-glow),
+      0 10px 20px rgba(0, 0, 0, 0.38),
+      0 1px 0 rgba(255, 255, 255, 0.32) inset;
+  }
+  html[data-icon-style="fluency"] .icon-native::after {
+    content: "";
+    position: absolute;
+    inset: 18%;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--accent-soft) 0%, transparent 72%);
+    filter: blur(8px);
+    z-index: 0;
+    pointer-events: none;
+  }
+  html[data-icon-style="fluency"] .icon-native svg {
+    position: relative;
+    z-index: 1;
+    filter: saturate(1.18) drop-shadow(0 0 8px var(--focus-glow));
+  }
+  html[data-icon-style="fluency"] .app-item:hover .icon-native {
+    transform: scale(1.11) translateY(-3px);
+    box-shadow:
+      0 14px 30px -2px var(--focus-glow),
+      0 14px 26px rgba(0, 0, 0, 0.44),
+      0 1px 0 rgba(255, 255, 255, 0.48) inset;
+  }
+
+  /* 冰晶浅色主题下的微调，避免 3D/macOS 过暗 */
+  html[data-theme="frost"][data-icon-style="macos"] .icon-native {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.95) 0%, rgba(235, 243, 255, 0.78) 100%);
+    border-color: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.2), 0 1px 0 rgba(255, 255, 255, 1) inset;
+  }
+  html[data-theme="frost"][data-icon-style="fluent3d"] .icon-native {
+    background: radial-gradient(110% 90% at 28% 18%, rgba(255, 255, 255, 0.96) 0%, rgba(226, 236, 250, 0.85) 100%);
+    box-shadow: 0 10px 18px -4px rgba(15, 23, 42, 0.2), 0 3px 0 rgba(148, 163, 184, 0.35), 0 2px 3px rgba(255, 255, 255, 1) inset;
+  }
+  html[data-theme="frost"][data-icon-style="fluency"] .icon-native {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(224, 238, 255, 0.82));
+    box-shadow: 0 8px 18px -4px var(--focus-glow), 0 10px 18px rgba(15, 23, 42, 0.14);
+  }
+
+  /* 顶部图标风格切换条 */
+  .top-switcher-wrap {
+    position: fixed;
+    top: 16px;
+    left: 20px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: calc(100vw - 290px);
+  }
+  .theme-bar {
+    position: static;
+  }
+
+  .badge-pin {
+    position: absolute;
+    top: -3px; right: -4px;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #0b1220;
+    font-size: 9px;
+    font-weight: 700;
+    display: grid; place-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  .badge-src {
+    position: absolute;
+    bottom: -2px; right: -2px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px rgba(var(--panel-rgb), 0.9);
+  }
+
+  .item-actions {
+    position: absolute;
+    top: 4px; right: 4px;
+    display: none; gap: 3px;
+    z-index: 3;
+  }
+  .edit-mode .item-actions { display: flex; }
+
+  .mini-act {
+    width: 18px; height: 18px;
+    border-radius: 6px;
+    border: 1px solid var(--panel-border);
+    background: rgba(var(--panel-rgb), 0.9);
+    color: var(--text-main);
+    font-size: 10px;
+    cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .mini-act:hover { background: #ef4444; color: #fff; }
+  .mini-act.pin:hover { background: var(--accent); color: #0b1220; }
+
+  .app-name {
+    font-size: 11.5px;
+    line-height: 1.32;
+    color: var(--text-main);
+    opacity: 0.92;
+    text-align: center;
+    width: 100%;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--label-lines);
+    overflow: hidden;
+  }
+
+  .empty-state {
+    grid-column: 1 / -1;
+    padding: 52px 16px;
+    text-align: center;
+    color: var(--text-sub);
+    font-size: 14px;
+  }
+
+  /* 侧滑自定义排版抽屉 */
+  .settings-drawer {
+    width: 0;
+    opacity: 0;
+    overflow: hidden;
+    border-left: 0 solid transparent;
+    background: var(--bar-bg);
+    transition: width 0.36s var(--spring), opacity 0.25s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-drawer.open {
+    width: 268px;
+    opacity: 1;
+    border-left: 1px solid var(--panel-border);
+  }
+
+  .drawer-inner {
+    width: 268px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+  }
+
+  .drawer-title {
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .ctrl { display: flex; flex-direction: column; gap: 6px; }
+  .ctrl-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-sub); }
+  .ctrl-head span:last-child { color: var(--text-main); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+  .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg-btn {
+    border: 1px solid var(--panel-border);
+    background: var(--surface-1);
+    color: var(--text-sub);
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s ease;
+  }
+  .seg-btn.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text-main); font-weight: 600; }
+
+  .drawer-reset {
+    margin-top: 4px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--panel-border);
+    background: var(--surface-1);
+    color: var(--text-main);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .drawer-reset:hover { background: var(--surface-hover); }
+
+  /* 底部操作栏 */
+  .bottom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    border-top: 1px solid var(--panel-border);
+    background: var(--bar-bg);
+    font-size: 12px;
+    color: var(--text-sub);
+    gap: 12px;
+  }
+
+  .bottom-actions { display: flex; align-items: center; gap: 8px; }
+  .action-btn {
+    border: 1px solid var(--panel-border);
+    background: var(--surface-1);
+    color: var(--text-main);
+    border-radius: 9px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .action-btn:hover { background: var(--surface-hover); }
+  .action-btn.active { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 600; }
+
+  /* Toast 提示 */
+  .toast {
+    position: fixed;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    padding: 9px 18px;
+    border-radius: 12px;
+    background: rgba(var(--panel-rgb), 0.9);
+    border: 1px solid var(--accent-border);
+    backdrop-filter: blur(20px);
+    color: var(--text-main);
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.28s var(--spring);
+    z-index: 40;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 860px) {
+    :root { --cols: 6; }
+    .source-legend { display: none; }
+    .theme-bar { left: 10px; }
+    .perf-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+<div class="noise"></div>
+
+<!-- 顶部动态主题 + 图标风格自由搭配栏 -->
+<div class="top-switcher-wrap">
+  <nav class="theme-bar" aria-label="主题切换">
+    <button class="theme-chip active" data-theme="aurora">
+      <span class="swatch" style="background:linear-gradient(135deg,#2dd4bf,#6366f1)"></span>极光液态
+    </button>
+    <button class="theme-chip" data-theme="ember">
+      <span class="swatch" style="background:linear-gradient(135deg,#fbbf24,#b45309)"></span>曜石流金
+    </button>
+    <button class="theme-chip" data-theme="frost">
+      <span class="swatch" style="background:linear-gradient(135deg,#ffffff,#60a5fa)"></span>冰晶霜白
+    </button>
+    <button class="theme-chip" data-theme="prism">
+      <span class="swatch" style="background:linear-gradient(135deg,#f472b6,#38bdf8)"></span>棱镜霓虹
+    </button>
+  </nav>
+
+  <nav class="theme-bar" aria-label="图标风格切换">
+    <button class="theme-chip icon-style-chip active" data-icon-style="native">原生高清</button>
+    <button class="theme-chip icon-style-chip" data-icon-style="fluent3d">Fluent 3D</button>
+    <button class="theme-chip icon-style-chip" data-icon-style="macos">macOS 拟物</button>
+    <button class="theme-chip icon-style-chip" data-icon-style="fluency">3D 浮雕</button>
+  </nav>
+</div>
+
+<div class="perf-pill">
+  <span>FPS: <b id="fps">--</b></span>
+  <span>目标内存: <b>~14 MB</b></span>
+  <span>已聚合: <b id="totalCount">0</b> 项</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="lume-shell" id="shell">
+  <main class="lume-panel" id="panel" role="dialog" aria-label="Lume 启动器">
+    <div class="cursor-glow" id="cursorGlow"></div>
+
+    <div class="top-bar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5" stroke-linecap="round"></path>
+        </svg>
+        <input
+          id="searchInput"
+          class="search-input"
+          type="text"
+          placeholder="搜索应用、桌面文件、系统设置…（支持拼音首字母如 wx / jsq / zd）"
+          autocomplete="off"
+        />
+      </div>
+      <button class="hotkey-badge" id="toggleAnimBtn" title="演示唤起/收起弹簧动画">Alt+D</button>
+      <button class="close-btn" id="closeBtn" title="收起 (Esc)">✕</button>
+    </div>
+
+    <div class="tabs-bar">
+      <div class="tabs" id="tabs">
+        <div class="tab-pill" id="tabPill"></div>
+        <button class="tab-btn active" data-tab="all">全部</button>
+        <button class="tab-btn" data-tab="pinned">常用</button>
+        <button class="tab-btn" data-tab="desktop">桌面</button>
+        <button class="tab-btn" data-tab="system">系统 / UWP</button>
+        <button class="tab-btn" data-tab="tool">工具</button>
+      </div>
+      <div class="source-legend">
+        <span><i style="background:#38bdf8"></i>桌面</span>
+        <span><i style="background:#c084fc"></i>系统/商店</span>
+        <span><i style="background:#34d399"></i>开始菜单</span>
+      </div>
+    </div>
+
+    <div class="body-wrap">
+      <div class="grid-scroll" id="gridScroll">
+        <div class="magnetic-focus" id="magneticFocus"></div>
+        <div class="app-grid" id="grid"></div>
+      </div>
+
+      <aside class="settings-drawer" id="drawer">
+        <div class="drawer-inner">
+          <div class="drawer-title">
+            <span>自定义排版</span>
+            <span style="font-size:11px;color:var(--text-sub)">实时预览</span>
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>图标风格（主题搭配）</span><span id="valIconStyle">原生高清</span></div>
+            <div class="seg-group">
+              <button class="seg-btn icon-style-btn active" data-icon-style="native">原生高清</button>
+              <button class="seg-btn icon-style-btn" data-icon-style="fluent3d">Fluent 3D</button>
+              <button class="seg-btn icon-style-btn" data-icon-style="macos">macOS 拟物</button>
+              <button class="seg-btn icon-style-btn" data-icon-style="fluency">3D 浮雕</button>
+            </div>
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>每行列数</span><span id="valCols">10</span></div>
+            <input type="range" id="rngCols" min="5" max="14" value="10" />
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>图标大小</span><span id="valIcon">52 px</span></div>
+            <input type="range" id="rngIcon" min="36" max="76" value="52" />
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>横向间距</span><span id="valGapX">12 px</span></div>
+            <input type="range" id="rngGapX" min="4" max="32" value="12" />
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>纵向间距</span><span id="valGapY">16 px</span></div>
+            <input type="range" id="rngGapY" min="6" max="36" value="16" />
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>面板圆角</span><span id="valRadius">24 px</span></div>
+            <input type="range" id="rngRadius" min="10" max="34" value="24" />
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>毛玻璃浓度</span><span id="valAlpha">64%</span></div>
+            <input type="range" id="rngAlpha" min="38" max="92" value="64" />
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-head"><span>名称显示行数</span><span id="valLines">2 行</span></div>
+            <div class="seg-group">
+              <button class="seg-btn" id="btnLine1">1 行（紧凑）</button>
+              <button class="seg-btn active" id="btnLine2">2 行（不截断）</button>
+            </div>
+          </div>
+
+          <button class="drawer-reset" id="resetLayoutBtn">恢复默认排版</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="bottom-bar">
+      <div id="statusText">↑↓←→ 磁吸弹簧选择 · Enter 启动 · Alt+D 收起/唤起 · 鼠标滑过体验 Fluent 流光</div>
+      <div class="bottom-actions">
+        <button class="action-btn" id="editBtn">编辑排序</button>
+        <button class="action-btn" id="settingsBtn">自定义排版</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<button class="summon-fab hidden" id="summonFab">按 Alt+D 或点击这里唤起 Lume</button>
+
+<div class="taskbar">
+  <div class="tb-icon" title="Windows">
+    <svg width="16" height="16" viewBox="0 0 24 24"><rect x="2" y="2" width="9.5" height="9.5" rx="1.5" fill="#00a4ef"/><rect x="12.5" y="2" width="9.5" height="9.5" rx="1.5" fill="#00a4ef"/><rect x="2" y="12.5" width="9.5" height="9.5" rx="1.5" fill="#00a4ef"/><rect x="12.5" y="12.5" width="9.5" height="9.5" rx="1.5" fill="#00a4ef"/></svg>
+  </div>
+  <div class="tb-icon" title="Lume" id="tbLume">✦</div>
+  <div class="tb-icon" title="文件资源管理器">
+    <svg width="16" height="16" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6z" fill="#fbbf24"/></svg>
+  </div>
+  <div class="tb-icon" title="终端">❯_</div>
+</div>
+
+<script>
+const SOURCE_COLORS = {
+  desktop: "#38bdf8",
+  system: "#c084fc",
+  start: "#34d399"
+};
+
+/* 精细多层原生风格 SVG 图标（模拟真实 Windows / 应用原生无边框透明图标，非 emoji） */
+const ICONS = {
+  gemini: `<svg viewBox="0 0 64 64"><defs><linearGradient id="gGem" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4e8dff"/><stop offset="0.5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M32 6C34 22 42 30 58 32C42 34 34 42 32 58C30 42 22 34 6 32C22 30 30 22 32 6Z" fill="url(#gGem)"/></svg>`,
+  agy: `<svg viewBox="0 0 64 64"><defs><linearGradient id="gAgy" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563eb"/><stop offset="0.5" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><path d="M12 52C20 14 25 10 32 10C39 10 44 14 52 52H41C37 32 34 26 32 26C30 26 27 32 23 52H12Z" fill="url(#gAgy)"/></svg>`,
+  wechat: `<svg viewBox="0 0 64 64"><path d="M26 14C14 14 6 21 6 30c0 5 3 9 8 12l-2 7 8-4c2 .5 4 1 6 1 11 0 20-7 20-16S37 14 26 14z" fill="#07c160"/><circle cx="19" cy="28" r="2.6" fill="#fff"/><circle cx="31" cy="28" r="2.6" fill="#fff"/><path d="M41 28c-9 0-16 6-16 13s7 13 16 13c1.6 0 3-.2 4.5-.6l6.5 3.6-1.8-5.8c4-2.5 6.8-6 6.8-10.2C57 34 50 28 41 28z" fill="#34d399"/><circle cx="36" cy="40" r="2" fill="#0b3b24"/><circle cx="46" cy="40" r="2" fill="#0b3b24"/></svg>`,
+  dingtalk: `<svg viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="14" fill="#0089ff"/><path d="M19 18l27 10-7 6 5 12-12-8-3 8-3-13-7-15z" fill="#fff"/></svg>`,
+  explorer: `<svg viewBox="0 0 64 64"><defs><linearGradient id="gFld1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd15c"/><stop offset="1" stop-color="#e59b1a"/></linearGradient><linearGradient id="gFld2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe082"/><stop offset="1" stop-color="#f5b324"/></linearGradient></defs><path d="M6 16a5 5 0 0 1 5-5h14l6 6h22a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V16z" fill="url(#gFld1)"/><rect x="6" y="23" width="52" height="30" rx="5" fill="url(#gFld2)"/><path d="M17 44h30v5H17z" fill="#0284c7" rx="2"/><rect x="27" y="42" width="10" height="7" rx="1.5" fill="#38bdf8"/></svg>`,
+  terminal: `<svg viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="44" rx="8" fill="#1e2430"/><rect x="6" y="10" width="52" height="12" rx="8" fill="#2d3648"/><rect x="6" y="18" width="52" height="4" fill="#2d3648"/><path d="M18 32l8 6-8 6" fill="none" stroke="#f8fafc" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 44h14" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/></svg>`,
+  settings: `<svg viewBox="0 0 64 64"><defs><linearGradient id="gSet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/></linearGradient></defs><path d="M27 8h10l2 7 7 3 6-4 7 7-4 6 3 7 7 2v10l-7 2-3 7 4 6-7 7-6-4-7 3-2 7H27l-2-7-7-3-6 4-7-7 4-6-3-7-7-2V36l7-2 3-7-4-6 7-7 6 4 7-3z" transform="translate(0 -9) scale(0.95) translate(1.6 1)" fill="url(#gSet)"/><circle cx="32" cy="32" r="10.5" fill="#0f172a"/><circle cx="32" cy="32" r="6" fill="#94a3b8"/></svg>`,
+  calc: `<svg viewBox="0 0 64 64"><rect x="12" y="6" width="40" height="52" rx="8" fill="#334155"/><rect x="17" y="12" width="30" height="12" rx="3" fill="#e2e8f0"/><rect x="17" y="29" width="8" height="7" rx="2" fill="#64748b"/><rect x="28" y="29" width="8" height="7" rx="2" fill="#64748b"/><rect x="39" y="29" width="8" height="7" rx="2" fill="#64748b"/><rect x="17" y="39" width="8" height="7" rx="2" fill="#64748b"/><rect x="28" y="39" width="8" height="7" rx="2" fill="#64748b"/><rect x="39" y="39" width="8" height="14" rx="2" fill="#38bdf8"/><rect x="17" y="49" width="19" height="4" rx="2" fill="#64748b"/></svg>`,
+  cmd: `<svg viewBox="0 0 64 64"><rect x="6" y="11" width="52" height="42" rx="6" fill="#09090b" stroke="#475569" stroke-width="2"/><path d="M16 26l7 6-7 6" fill="none" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 38h10" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+  ctrl: `<svg viewBox="0 0 64 64"><rect x="7" y="11" width="50" height="42" rx="7" fill="#e2e8f0"/><rect x="7" y="11" width="50" height="11" rx="7" fill="#0284c7"/><rect x="7" y="18" width="50" height="4" fill="#0284c7"/><rect x="14" y="29" width="16" height="16" rx="3" fill="#38bdf8"/><rect x="35" y="29" width="15" height="5" rx="2" fill="#64748b"/><rect x="35" y="39" width="15" height="5" rx="2" fill="#94a3b8"/></svg>`,
+  notepad: `<svg viewBox="0 0 64 64"><rect x="12" y="8" width="40" height="48" rx="6" fill="#f8fafc"/><path d="M12 14a6 6 0 0 1 6-6h28a6 6 0 0 1 6 6v6H12v-6z" fill="#0ea5e9"/><rect x="19" y="28" width="26" height="3.2" rx="1.6" fill="#64748b"/><rect x="19" y="36" width="22" height="3.2" rx="1.6" fill="#94a3b8"/><rect x="19" y="44" width="18" height="3.2" rx="1.6" fill="#cbd5e1"/></svg>`,
+  paint: `<svg viewBox="0 0 64 64"><path d="M32 8C18 8 8 18 8 31s10 25 22 25c4 0 7-3 7-7 0-2-1-3-1-5 0-2 2-4 5-4h6c6 0 9-4 9-10C56 17 46 8 32 8z" fill="#38bdf8"/><circle cx="20" cy="28" r="4.5" fill="#f43f5e"/><circle cx="28" cy="18" r="4.5" fill="#fbbf24"/><circle cx="40" cy="20" r="4.5" fill="#22c55e"/><circle cx="45" cy="31" r="4" fill="#a855f7"/></svg>`,
+  snip: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="10" fill="#1e293b"/><path d="M20 14v8M14 20h8M44 50v-8M50 44h-8" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="40" r="6" fill="none" stroke="#f43f5e" stroke-width="3.5"/><circle cx="40" cy="40" r="6" fill="none" stroke="#f43f5e" stroke-width="3.5"/><path d="M28 36L42 18M36 36L22 18" stroke="#fb7185" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+  camera: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="36" rx="8" fill="#64748b"/><path d="M22 16l4-6h12l4 6z" fill="#94a3b8"/><circle cx="32" cy="34" r="12" fill="#0f172a"/><circle cx="32" cy="34" r="8" fill="#38bdf8"/><circle cx="29" cy="31" r="2.6" fill="#fff"/></svg>`,
+  clock: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#e2e8f0" stroke="#475569" stroke-width="4"/><path d="M32 17v15l10 6" fill="none" stroke="#0f172a" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="32" r="3" fill="#ef4444"/></svg>`,
+  weather: `<svg viewBox="0 0 64 64"><circle cx="40" cy="24" r="13" fill="#fbbf24"/><path d="M18 46h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 24a11 11 0 0 0-5 22z" fill="#f8fafc"/></svg>`,
+  store: `<svg viewBox="0 0 64 64"><path d="M22 18v-3a10 10 0 0 1 20 0v3" fill="none" stroke="#94a3b8" stroke-width="4"/><rect x="10" y="18" width="44" height="36" rx="7" fill="#e2e8f0"/><rect x="21" y="27" width="10" height="10" rx="1.5" fill="#f25022"/><rect x="33" y="27" width="10" height="10" rx="1.5" fill="#7fba00"/><rect x="21" y="39" width="10" height="10" rx="1.5" fill="#00a4ef"/><rect x="33" y="39" width="10" height="10" rx="1.5" fill="#ffb900"/></svg>`,
+  media: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#f97316"/><circle cx="32" cy="32" r="18" fill="#1e293b"/><path d="M27 22l16 10-16 10V22z" fill="#f8fafc"/></svg>`,
+  recorder: `<svg viewBox="0 0 64 64"><rect x="23" y="10" width="18" height="28" rx="9" fill="#ef4444"/><path d="M16 32a16 16 0 0 0 32 0" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/><path d="M32 48v8M23 56h18" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/></svg>`,
+  fork: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#0284c7"/><circle cx="32" cy="44" r="4" fill="#fff"/><circle cx="22" cy="22" r="4" fill="#fff"/><circle cx="42" cy="22" r="4" fill="#fff"/><path d="M22 26c0 8 10 6 10 14M42 26c0 8-10 6-10 14" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>`,
+  claude: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14" fill="#d97757"/><g stroke="#fff" stroke-width="3.8" stroke-linecap="round"><path d="M32 18v28M18 32h28M22 22l20 20M42 22L22 42"/></g></svg>`,
+  chatgpt: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14" fill="#18181b"/><circle cx="32" cy="32" r="14" fill="none" stroke="#f8fafc" stroke-width="3.2" stroke-dasharray="14 6"/><circle cx="32" cy="32" r="5" fill="#f8fafc"/></svg>`,
+  baidu: `<svg viewBox="0 0 64 64"><ellipse cx="22" cy="20" rx="6" ry="8" fill="#06a7ff"/><ellipse cx="42" cy="20" rx="6" ry="8" fill="#06a7ff"/><ellipse cx="14" cy="33" rx="5.5" ry="7" fill="#06a7ff"/><ellipse cx="50" cy="33" rx="5.5" ry="7" fill="#06a7ff"/><path d="M18 46c0-10 6-18 14-18s14 8 14 18c0 6-6 9-14 9s-14-3-14-9z" fill="#ef4444"/></svg>`,
+  bandizip: `<svg viewBox="0 0 64 64"><rect x="10" y="8" width="44" height="48" rx="10" fill="#2563eb"/><path d="M22 20h20l-20 24h20" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  sunlogin: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14" fill="#f43f5e"/><path d="M22 18l24 14-24 14V18z" fill="#fff"/></svg>`,
+  devmgmt: `<svg viewBox="0 0 64 64"><rect x="10" y="10" width="44" height="32" rx="5" fill="#1e293b" stroke="#6366f1" stroke-width="3"/><rect x="20" y="46" width="24" height="6" rx="2" fill="#64748b"/><path d="M20 26h8l4-8 4 14 4-6h4" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  taskmgr: `<svg viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="40" rx="7" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/><path d="M14 36h10l6-14 7 22 6-10h7" fill="none" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  services: `<svg viewBox="0 0 64 64"><circle cx="26" cy="28" r="11" fill="none" stroke="#14b8a6" stroke-width="5" stroke-dasharray="6 4"/><circle cx="42" cy="40" r="8" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="5 3"/></svg>`,
+  deepseek: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14" fill="#f8fafc"/><path d="M18 36c6-12 22-14 28-6-2 10-14 16-24 14-4-1-5-4-4-8z" fill="#1d4ed8"/><circle cx="38" cy="28" r="2.6" fill="#fff"/></svg>`,
+  ccswitch: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14" fill="#1f2937"/><g stroke="#f59e0b" stroke-width="3.8" stroke-linecap="round"><path d="M32 16v32M16 32h32M21 21l22 22M43 21L21 43"/></g></svg>`,
+  argus: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14" fill="#0f172a"/><rect x="16" y="34" width="7" height="14" rx="2" fill="#38bdf8"/><rect x="28" y="24" width="7" height="24" rx="2" fill="#818cf8"/><rect x="40" y="16" width="7" height="32" rx="2" fill="#2dd4bf"/></svg>`,
+  deskbox: `<svg viewBox="0 0 64 64"><rect x="12" y="16" width="24" height="30" rx="5" fill="#2563eb"/><rect x="24" y="12" width="28" height="34" rx="6" fill="#60a5fa" opacity="0.92"/></svg>`
+};
+
+/* 光学视觉平衡缩放系数：抵消方框/异形/留白差异，让整排中心图标视觉等大 */
+const ICON_SCALES = {
+  gemini: 1.06,
+  agy: 1.04,
+  wechat: 1.02,
+  dingtalk: 0.88,
+  explorer: 1.04,
+  terminal: 0.94,
+  settings: 1.06,
+  calc: 1.04,
+  cmd: 0.94,
+  ctrl: 0.94,
+  notepad: 1.04,
+  paint: 1.02,
+  snip: 0.90,
+  camera: 1.02,
+  clock: 1.00,
+  weather: 1.08,
+  store: 1.04,
+  media: 1.00,
+  recorder: 1.08,
+  fork: 1.00,
+  claude: 0.88,
+  chatgpt: 0.88,
+  baidu: 1.06,
+  bandizip: 0.90,
+  sunlogin: 0.88,
+  devmgmt: 0.94,
+  taskmgr: 0.94,
+  services: 1.08,
+  deepseek: 0.88,
+  ccswitch: 0.88,
+  argus: 0.88,
+  deskbox: 0.96
+};
+
+const INITIAL_APPS = [
+  { id: "gemini", name: "Gemini", py: "gemini", tab: ["desktop"], src: "desktop", pinned: true, icon: "gemini" },
+  { id: "agy-ide", name: "Antigravity IDE", py: "antigravityide agy", tab: ["desktop", "tool"], src: "desktop", pinned: true, icon: "agy" },
+  { id: "wechat", name: "微信", py: "weixin wx", tab: ["desktop"], src: "desktop", pinned: true, icon: "wechat" },
+  { id: "dingtalk", name: "钉钉", py: "dingding dd", tab: ["desktop"], src: "desktop", pinned: true, icon: "dingtalk" },
+  { id: "terminal", name: "Windows 终端", py: "zhongduan zd terminal wt", tab: ["system", "tool"], src: "system", pinned: true, icon: "terminal" },
+  { id: "settings", name: "系统设置", py: "shezhi sz settings", tab: ["system"], src: "system", pinned: true, icon: "settings" },
+  { id: "explorer", name: "文件资源管理器", py: "explorer wenjian wj", tab: ["system"], src: "system", pinned: true, icon: "explorer" },
+  { id: "calc", name: "计算器", py: "jisuanqi jsq calc", tab: ["system", "tool"], src: "system", pinned: false, icon: "calc" },
+  { id: "claude", name: "Claude", py: "claude", tab: ["desktop"], src: "desktop", pinned: false, icon: "claude" },
+  { id: "chatgpt", name: "ChatGPT", py: "chatgpt gpt", tab: ["desktop"], src: "desktop", pinned: false, icon: "chatgpt" },
+  { id: "fork", name: "Fork", py: "fork git", tab: ["desktop", "tool"], src: "start", pinned: false, icon: "fork" },
+  { id: "cmd", name: "Command Prompt", py: "cmd command prompt", tab: ["system", "tool"], src: "system", pinned: false, icon: "cmd" },
+  { id: "ctrl", name: "控制面板", py: "kongzhimianban kzmb control", tab: ["system"], src: "system", pinned: false, icon: "ctrl" },
+  { id: "devmgmt", name: "设备管理器", py: "shebeiguanli sbgl devmgmt", tab: ["system", "tool"], src: "system", pinned: false, icon: "devmgmt" },
+  { id: "services", name: "系统服务", py: "fuwu fw services", tab: ["system", "tool"], src: "system", pinned: false, icon: "services" },
+  { id: "taskmgr", name: "任务管理器", py: "renwuguanli rwgl taskmgr", tab: ["system", "tool"], src: "system", pinned: false, icon: "taskmgr" },
+  { id: "notepad", name: "记事本", py: "jishiben jsb notepad", tab: ["system", "tool"], src: "system", pinned: false, icon: "notepad" },
+  { id: "snip", name: "截图工具", py: "jietugongju jtgj snip", tab: ["system", "tool"], src: "system", pinned: false, icon: "snip" },
+  { id: "paint", name: "画图", py: "huatu ht paint", tab: ["system"], src: "system", pinned: false, icon: "paint" },
+  { id: "camera", name: "相机", py: "xiangji xj camera", tab: ["system"], src: "system", pinned: false, icon: "camera" },
+  { id: "clock", name: "时钟", py: "shizhong sz clock", tab: ["system"], src: "system", pinned: false, icon: "clock" },
+  { id: "weather", name: "天气", py: "tianqi tq weather", tab: ["system"], src: "system", pinned: false, icon: "weather" },
+  { id: "media", name: "媒体播放器", py: "meitibofangqi mtbfq media", tab: ["system"], src: "system", pinned: false, icon: "media" },
+  { id: "recorder", name: "录音机", py: "luyinji lyj recorder", tab: ["system"], src: "system", pinned: false, icon: "recorder" },
+  { id: "store", name: "Microsoft Store", py: "store shangdian sd", tab: ["system"], src: "system", pinned: false, icon: "store" },
+  { id: "baidu", name: "百度网盘", py: "baiduwangpan bdwp", tab: ["desktop"], src: "desktop", pinned: false, icon: "baidu" },
+  { id: "bandizip", name: "Bandizip", py: "bandizip yasuo ys", tab: ["tool"], src: "start", pinned: false, icon: "bandizip" },
+  { id: "sunlogin", name: "向日葵远程控制", py: "xiangrikui xrk yuancheng", tab: ["tool"], src: "start", pinned: false, icon: "sunlogin" },
+  { id: "ccswitch", name: "CC Switch", py: "ccswitch", tab: ["desktop", "tool"], src: "desktop", pinned: false, icon: "ccswitch" },
+  { id: "deepseek", name: "DeepSeek Harness", py: "deepseek ds", tab: ["desktop", "tool"], src: "desktop", pinned: false, icon: "deepseek" },
+  { id: "argus", name: "Argus 监控面板", py: "argus jiankong", tab: ["tool"], src: "start", pinned: false, icon: "argus" },
+  { id: "deskbox", name: "DeskBox（对比）", py: "deskbox", tab: ["desktop"], src: "desktop", pinned: false, icon: "deskbox" }
+];
+
+let apps = INITIAL_APPS.map(a => ({ ...a }));
+let currentTab = "all";
+let selectedIndex = 0;
+let editMode = false;
+let isOpen = true;
+let dragSrcId = null;
+
+const elShell = document.getElementById("shell");
+const elPanel = document.getElementById("panel");
+const elGrid = document.getElementById("grid");
+const elGridScroll = document.getElementById("gridScroll");
+const elFocus = document.getElementById("magneticFocus");
+const elSearch = document.getElementById("searchInput");
+const elToast = document.getElementById("toast");
+const elStatus = document.getElementById("statusText");
+const elTotal = document.getElementById("totalCount");
+const elDrawer = document.getElementById("drawer");
+const elSummon = document.getElementById("summonFab");
+const elTabPill = document.getElementById("tabPill");
+const rootStyle = document.documentElement.style;
+
+let toastTimer = null;
+function showToast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => elToast.classList.remove("show"), 1800);
+}
+
+/* Fluent Reveal 光标聚光灯追踪 */
+elPanel.addEventListener("pointermove", (e) => {
+  const rect = elPanel.getBoundingClientRect();
+  elPanel.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+  elPanel.style.setProperty("--my", `${e.clientY - rect.top}px`);
+});
+
+/* 主题切换 */
+document.querySelectorAll(".theme-chip:not(.icon-style-chip)").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".theme-chip:not(.icon-style-chip)").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.documentElement.setAttribute("data-theme", btn.dataset.theme);
+    showToast(`已切换主题：${btn.textContent.trim()}`);
+    requestAnimationFrame(() => { updateTabPill(); updateMagneticFocus(false); });
+  });
+});
+
+/* 4 种图标风格切换（顶部胶囊 + 侧边抽屉双向同步） */
+const ICON_STYLE_LABELS = {
+  native: "原生高清",
+  fluent3d: "Fluent 3D",
+  macos: "macOS 拟物",
+  fluency: "3D 浮雕"
+};
+
+function setIconStyle(style, silent = false) {
+  document.documentElement.setAttribute("data-icon-style", style);
+  document.querySelectorAll("[data-icon-style]").forEach(el => {
+    if (el.tagName === "BUTTON") {
+      el.classList.toggle("active", el.dataset.iconStyle === style);
+    }
+  });
+  const valEl = document.getElementById("valIconStyle");
+  if (valEl) valEl.textContent = ICON_STYLE_LABELS[style] || style;
+  if (!silent) showToast(`已切换图标风格：${ICON_STYLE_LABELS[style] || style}`);
+}
+
+document.querySelectorAll(".icon-style-chip, .icon-style-btn").forEach(btn => {
+  btn.addEventListener("click", () => setIconStyle(btn.dataset.iconStyle));
+});
+setIconStyle("native", true);
+
+function getFilteredApps() {
+  const q = elSearch.value.trim().toLowerCase();
+  return apps.filter(app => {
+    if (currentTab === "pinned" && !app.pinned) return false;
+    if (currentTab !== "all" && currentTab !== "pinned" && !app.tab.includes(currentTab)) return false;
+    if (!q) return true;
+    const hay = `${app.name} ${app.py}`.toLowerCase();
+    if (hay.includes(q)) return true;
+    let i = 0;
+    for (const ch of hay) {
+      if (ch === q[i]) i++;
+      if (i === q.length) return true;
+    }
+    return false;
+  });
+}
+
+/* 独立磁吸弹簧焦点框定位：使用 offset 布局坐标，完全不受 transform/入场动画干扰 */
+let focusInitialized = false;
+function updateMagneticFocus(instant = false) {
+  const cards = elGrid.children;
+  Array.from(cards).forEach((el, i) => {
+    if (el.classList.contains("app-item")) {
+      el.classList.toggle("is-selected", i === selectedIndex);
+    }
+  });
+  const card = cards[selectedIndex];
+  if (!card || !card.classList.contains("app-item")) {
+    elFocus.style.opacity = "0";
+    return;
+  }
+  const x = elGrid.offsetLeft + card.offsetLeft;
+  const y = elGrid.offsetTop + card.offsetTop;
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+
+  if (instant || !focusInitialized) {
+    const prev = elFocus.style.transition;
+    elFocus.style.transition = "opacity 0.2s ease";
+    elFocus.style.width = `${w}px`;
+    elFocus.style.height = `${h}px`;
+    elFocus.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    elFocus.offsetHeight; // 强制提交首帧位置，避免从 (0,0) 飞入
+    elFocus.style.transition = prev;
+    focusInitialized = true;
+  } else {
+    elFocus.style.width = `${w}px`;
+    elFocus.style.height = `${h}px`;
+    elFocus.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+  elFocus.style.opacity = "1";
+}
+
+function renderGrid(animate = false) {
+  const list = getFilteredApps();
+  elTotal.textContent = apps.length;
+  if (selectedIndex >= list.length) selectedIndex = Math.max(0, list.length - 1);
+
+  elGrid.innerHTML = "";
+  if (list.length === 0) {
+    elGrid.innerHTML = `<div class="empty-state">没有找到匹配 “${elSearch.value}” 的应用或系统组件</div>`;
+    elFocus.style.opacity = "0";
+    return;
+  }
+
+  list.forEach((app, idx) => {
+    const card = document.createElement("div");
+    card.className = "app-item";
+    card.style.setProperty("--i", animate ? Math.min(idx, 20) : 0);
+    if (!animate) card.style.animation = "none";
+    card.draggable = editMode;
+    card.dataset.id = app.id;
+
+    card.innerHTML = `
+      <div class="item-actions">
+        <button class="mini-act pin" title="${app.pinned ? "取消置顶" : "置顶到常用"}">${app.pinned ? "★" : "☆"}</button>
+        <button class="mini-act hide" title="隐藏此项">✕</button>
+      </div>
+      <div class="icon-native" style="--icon-scale:${ICON_SCALES[app.icon] || 1}">
+        ${app.iconData ? `<img src="${app.iconData}" alt="" draggable="false" />` : (ICONS[app.icon] || ICONS.deskbox)}
+        ${app.pinned ? `<span class="badge-pin" title="已置顶">★</span>` : ""}
+        <span class="badge-src" style="background:${SOURCE_COLORS[app.src] || SOURCE_COLORS.desktop}" title="来源：${app.src}"></span>
+      </div>
+      <div class="app-name">${app.name}</div>
+    `;
+
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".mini-act")) return;
+      selectedIndex = idx;
+      updateMagneticFocus();
+      if (!editMode) activateApp(app);
+    });
+
+    card.querySelector(".pin").addEventListener("click", (e) => {
+      e.stopPropagation();
+      app.pinned = !app.pinned;
+      showToast(app.pinned ? `已置顶到常用：${app.name}` : `已取消置顶：${app.name}`);
+      renderGrid(false);
+    });
+
+    card.querySelector(".hide").addEventListener("click", (e) => {
+      e.stopPropagation();
+      apps = apps.filter(item => item.id !== app.id);
+      showToast(`已隐藏：${app.name}`);
+      renderGrid(false);
+    });
+
+    card.addEventListener("dragstart", () => {
+      if (!editMode) return;
+      dragSrcId = app.id;
+      card.classList.add("dragging");
+    });
+    card.addEventListener("dragend", () => {
+      card.classList.remove("dragging");
+      document.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over"));
+    });
+    card.addEventListener("dragover", (e) => {
+      if (!editMode || dragSrcId === app.id) return;
+      e.preventDefault();
+      card.classList.add("drag-over");
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+    card.addEventListener("drop", (e) => {
+      if (!editMode || !dragSrcId || dragSrcId === app.id) return;
+      e.preventDefault();
+      card.classList.remove("drag-over");
+      const from = apps.findIndex(a => a.id === dragSrcId);
+      const to = apps.findIndex(a => a.id === app.id);
+      if (from !== -1 && to !== -1) {
+        const [moved] = apps.splice(from, 1);
+        apps.splice(to, 0, moved);
+        renderGrid(false);
+        showToast(`已调整「${moved.name}」顺序并保存布局`);
+      }
+    });
+
+    elGrid.appendChild(card);
+  });
+
+  requestAnimationFrame(() => updateMagneticFocus(animate));
+}
+
+function updateTabPill() {
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${currentTab}"]`);
+  if (!activeBtn) return;
+  elTabPill.style.width = `${activeBtn.offsetWidth}px`;
+  elTabPill.style.transform = `translateX(${activeBtn.offsetLeft - 3}px)`;
+}
+
+function togglePanel(force) {
+  isOpen = typeof force === "boolean" ? force : !isOpen;
+  elShell.classList.toggle("closed", !isOpen);
+  elSummon.classList.toggle("hidden", isOpen);
+  if (isOpen) {
+    renderGrid(true);
+    setTimeout(() => elSearch.focus(), 60);
+  } else {
+    elSearch.blur();
+  }
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentTab = btn.dataset.tab;
+    selectedIndex = 0;
+    updateTabPill();
+    renderGrid(true);
+  });
+});
+
+elSearch.addEventListener("input", () => { selectedIndex = 0; renderGrid(false); });
+document.getElementById("closeBtn").addEventListener("click", () => togglePanel(false));
+document.getElementById("toggleAnimBtn").addEventListener("click", () => togglePanel());
+document.getElementById("summonFab").addEventListener("click", () => togglePanel(true));
+document.getElementById("tbLume").addEventListener("click", () => togglePanel());
+
+document.getElementById("editBtn").addEventListener("click", (e) => {
+  editMode = !editMode;
+  e.target.classList.toggle("active", editMode);
+  e.target.textContent = editMode ? "完成编辑" : "编辑排序";
+  elPanel.classList.toggle("edit-mode", editMode);
+  elStatus.textContent = editMode
+    ? "编辑模式：按住任意图标拖拽排序，或点击右上角 ★ 置顶 / ✕ 隐藏"
+    : "↑↓←→ 磁吸弹簧选择 · Enter 启动 · Alt+D 收起/唤起 · 鼠标滑过体验 Fluent 流光";
+  renderGrid(false);
+});
+
+document.getElementById("settingsBtn").addEventListener("click", (e) => {
+  const open = elDrawer.classList.toggle("open");
+  e.target.classList.toggle("active", open);
+  setTimeout(() => updateMagneticFocus(false), 260);
+});
+
+const bindRange = (id, valId, prop, fmt) => {
+  const input = document.getElementById(id);
+  const label = document.getElementById(valId);
+  input.addEventListener("input", () => {
+    const v = input.value;
+    label.textContent = fmt(v);
+    rootStyle.setProperty(prop, prop === "--panel-alpha" ? v / 100 : (prop === "--cols" ? v : `${v}px`));
+    requestAnimationFrame(() => updateMagneticFocus(false));
+  });
+};
+
+bindRange("rngCols", "valCols", "--cols", v => v);
+bindRange("rngIcon", "valIcon", "--icon-size", v => `${v} px`);
+bindRange("rngGapX", "valGapX", "--gap-x", v => `${v} px`);
+bindRange("rngGapY", "valGapY", "--gap-y", v => `${v} px`);
+bindRange("rngRadius", "valRadius", "--radius", v => `${v} px`);
+bindRange("rngAlpha", "valAlpha", "--panel-alpha", v => `${v}%`);
+
+document.getElementById("btnLine1").addEventListener("click", () => {
+  rootStyle.setProperty("--label-lines", "1");
+  document.getElementById("valLines").textContent = "1 行";
+  document.getElementById("btnLine1").classList.add("active");
+  document.getElementById("btnLine2").classList.remove("active");
+  requestAnimationFrame(() => updateMagneticFocus(false));
+});
+document.getElementById("btnLine2").addEventListener("click", () => {
+  rootStyle.setProperty("--label-lines", "2");
+  document.getElementById("valLines").textContent = "2 行";
+  document.getElementById("btnLine2").classList.add("active");
+  document.getElementById("btnLine1").classList.remove("active");
+  requestAnimationFrame(() => updateMagneticFocus(false));
+});
+
+document.getElementById("resetLayoutBtn").addEventListener("click", () => {
+  apps = INITIAL_APPS.map(a => ({ ...a }));
+  rootStyle.setProperty("--cols", 10);
+  rootStyle.setProperty("--icon-size", "52px");
+  rootStyle.setProperty("--gap-x", "12px");
+  rootStyle.setProperty("--gap-y", "16px");
+  rootStyle.setProperty("--radius", "24px");
+  rootStyle.setProperty("--panel-alpha", 0.64);
+  rootStyle.setProperty("--label-lines", "2");
+  document.getElementById("rngCols").value = 10; document.getElementById("valCols").textContent = "10";
+  document.getElementById("rngIcon").value = 52; document.getElementById("valIcon").textContent = "52 px";
+  document.getElementById("rngGapX").value = 12; document.getElementById("valGapX").textContent = "12 px";
+  document.getElementById("rngGapY").value = 16; document.getElementById("valGapY").textContent = "16 px";
+  document.getElementById("rngRadius").value = 24; document.getElementById("valRadius").textContent = "24 px";
+  document.getElementById("rngAlpha").value = 64; document.getElementById("valAlpha").textContent = "64%";
+  document.getElementById("valLines").textContent = "2 行";
+  document.getElementById("btnLine2").classList.add("active");
+  document.getElementById("btnLine1").classList.remove("active");
+  renderGrid(true);
+  showToast("已恢复默认排版");
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.altKey && e.key.toLowerCase() === "d") {
+    e.preventDefault();
+    togglePanel();
+    return;
+  }
+  if (!isOpen) return;
+  if (e.key === "Escape") {
+    if (elSearch.value) { elSearch.value = ""; renderGrid(false); }
+    else { togglePanel(false); }
+    return;
+  }
+  const list = getFilteredApps();
+  if (!list.length) return;
+  const cols = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--cols"), 10) || 10;
+  if (e.key === "ArrowRight") { e.preventDefault(); selectedIndex = (selectedIndex + 1) % list.length; updateMagneticFocus(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); selectedIndex = (selectedIndex - 1 + list.length) % list.length; updateMagneticFocus(); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); selectedIndex = Math.min(list.length - 1, selectedIndex + cols); updateMagneticFocus(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); selectedIndex = Math.max(0, selectedIndex - cols); updateMagneticFocus(); }
+  else if (e.key === "Enter") { e.preventDefault(); activateApp(list[selectedIndex]); }
+});
+
+/* ================= Tauri v2 跨平台原生桥接 ================= */
+const tauriInvoke = window.__TAURI__?.core?.invoke || null;
+const isTauri = typeof tauriInvoke === "function";
+let currentPlatform = "windows";
+let hiddenIds = [];
+let saveTimer = null;
+
+async function activateApp(app) {
+  if (!app) return;
+  if (isTauri && app.target) {
+    try {
+      await tauriInvoke("launch_app", {
+        target: app.target,
+        launchKind: app.launchKind || "path"
+      });
+      return;
+    } catch (err) {
+      showToast(String(err));
+      return;
+    }
+  }
+  showToast(`模拟启动：${app.name}`);
+}
+
+function scheduleSaveConfig() {
+  if (!isTauri) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const cfg = {
+      version: 1,
+      theme: document.documentElement.getAttribute("data-theme") || "aurora",
+      icon_style: document.documentElement.getAttribute("data-icon-style") || "native",
+      grid: {
+        columns: parseInt(document.getElementById("rngCols").value, 10) || 10,
+        icon_size: parseInt(document.getElementById("rngIcon").value, 10) || 52,
+        gap_x: parseInt(document.getElementById("rngGapX").value, 10) || 12,
+        gap_y: parseInt(document.getElementById("rngGapY").value, 10) || 16,
+        radius: parseInt(document.getElementById("rngRadius").value, 10) || 24,
+        alpha: parseInt(document.getElementById("rngAlpha").value, 10) || 64,
+        label_lines: getComputedStyle(document.documentElement).getPropertyValue("--label-lines").trim() === "1" ? 1 : 2
+      },
+      pinned_ids: apps.filter(a => a.pinned).map(a => a.id),
+      hidden_ids: hiddenIds,
+      custom_order: apps.map(a => a.id)
+    };
+    tauriInvoke("save_config", { config: cfg }).catch(() => {});
+  }, 220);
+}
+
+async function initTauriRuntime() {
+  if (!isTauri) return;
+  document.body.classList.add("is-tauri");
+  try {
+    currentPlatform = await tauriInvoke("get_platform");
+    if (currentPlatform === "macos") {
+      document.getElementById("toggleAnimBtn").textContent = "⌥D";
+      document.getElementById("statusText").textContent = "↑↓←→ 磁吸弹簧选择 · Enter 启动 · ⌥D 收起/唤起 · Esc 隐藏";
+    }
+  } catch {}
+
+  try {
+    const cfg = await tauriInvoke("load_config");
+    if (cfg?.theme) {
+      document.documentElement.setAttribute("data-theme", cfg.theme);
+      document.querySelectorAll(".theme-chip:not(.icon-style-chip)").forEach(b => {
+        b.classList.toggle("active", b.dataset.theme === cfg.theme);
+      });
+    }
+    if (cfg?.icon_style) setIconStyle(cfg.icon_style, true);
+    if (cfg?.grid) {
+      const g = cfg.grid;
+      rootStyle.setProperty("--cols", g.columns);
+      rootStyle.setProperty("--icon-size", `${g.icon_size}px`);
+      rootStyle.setProperty("--gap-x", `${g.gap_x}px`);
+      rootStyle.setProperty("--gap-y", `${g.gap_y}px`);
+      rootStyle.setProperty("--radius", `${g.radius}px`);
+      rootStyle.setProperty("--panel-alpha", g.alpha / 100);
+      rootStyle.setProperty("--label-lines", String(g.label_lines));
+      document.getElementById("rngCols").value = g.columns; document.getElementById("valCols").textContent = String(g.columns);
+      document.getElementById("rngIcon").value = g.icon_size; document.getElementById("valIcon").textContent = `${g.icon_size} px`;
+      document.getElementById("rngGapX").value = g.gap_x; document.getElementById("valGapX").textContent = `${g.gap_x} px`;
+      document.getElementById("rngGapY").value = g.gap_y; document.getElementById("valGapY").textContent = `${g.gap_y} px`;
+      document.getElementById("rngRadius").value = g.radius; document.getElementById("valRadius").textContent = `${g.radius} px`;
+      document.getElementById("rngAlpha").value = g.alpha; document.getElementById("valAlpha").textContent = `${g.alpha}%`;
+    }
+    hiddenIds = Array.isArray(cfg?.hidden_ids) ? cfg.hidden_ids : [];
+    const pinnedSet = new Set(Array.isArray(cfg?.pinned_ids) ? cfg.pinned_ids : []);
+    const orderList = Array.isArray(cfg?.custom_order) ? cfg.custom_order : [];
+    const orderMap = new Map(orderList.map((id, i) => [id, i]));
+
+    let rawApps = await tauriInvoke("list_apps");
+    if (!Array.isArray(rawApps) || rawApps.length === 0) {
+      rawApps = await tauriInvoke("rescan_apps");
+    }
+    if (Array.isArray(rawApps) && rawApps.length > 0) {
+      apps = rawApps
+        .filter(a => !hiddenIds.includes(a.id))
+        .map(a => ({
+          id: a.id,
+          name: a.name,
+          py: a.pinyin || "",
+          tab: Array.isArray(a.tabs) ? a.tabs : ["desktop"],
+          src: a.source || "desktop",
+          pinned: pinnedSet.has(a.id),
+          target: a.target,
+          launchKind: a.launch_kind || "path",
+          iconData: a.icon_data || null,
+          icon: "deskbox"
+        }));
+      apps.sort((a, b) => (orderMap.get(a.id) ?? 99999) - (orderMap.get(b.id) ?? 99999));
+      renderGrid(true);
+    }
+  } catch (err) {
+    console.warn("Tauri init fallback:", err);
+  }
+
+  // 真机下关闭按钮直接隐藏窗口到托盘
+  document.getElementById("closeBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    tauriInvoke("hide_window").catch(() => {});
+  });
+  document.addEventListener("change", scheduleSaveConfig);
+  document.addEventListener("input", scheduleSaveConfig);
+  document.querySelectorAll(".theme-chip, .icon-style-btn, #btnLine1, #btnLine2").forEach(el => {
+    el.addEventListener("click", scheduleSaveConfig);
+  });
+}
+
+let frames = 0, lastTime = performance.now();
+function tickFps(now) {
+  frames++;
+  if (now - lastTime >= 500) {
+    document.getElementById("fps").textContent = Math.round((frames * 1000) / (now - lastTime));
+    frames = 0; lastTime = now;
+  }
+  requestAnimationFrame(tickFps);
+}
+
+window.addEventListener("resize", () => { updateTabPill(); updateMagneticFocus(true); });
+renderGrid(true);
+initTauriRuntime();
+requestAnimationFrame(() => { updateTabPill(); updateMagneticFocus(true); requestAnimationFrame(tickFps); });
+</script>
+</body>
+</html>

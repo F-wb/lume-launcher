@@ -1,0 +1,14 @@
+{
+  "name": "lume-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "极致轻量跨平台桌面与应用启动器（Windows .exe / macOS .app）",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}
